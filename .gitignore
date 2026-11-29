@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+__pycache__/
+.DS_Store
+*.log
+.scratchpad/
+data/
+.commandcode/
+
+# Locally installed Xiaohongshu skill and its agent entry point.
+/.agents/skills/xiaohongshu-cli/
+/.claude/skills/xiaohongshu-cli
