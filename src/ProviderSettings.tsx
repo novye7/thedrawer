@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, ApiError } from './api';
 
 type Endpoint = { baseUrl: string; model: string; hasKey: boolean; apiKey?: string; vision?: boolean; format?: 'openai' | 'xai' };
 type Providers = { chat: Endpoint; image: Endpoint };
@@ -11,7 +11,8 @@ export function ProviderSettings({ onSave }: { onSave: () => Promise<void> }) {
   useEffect(() => {
     let active = true;
     api<Providers>('/api/settings').then(data => { if (active) setSettings(data); })
-      .catch(e => { if (active) setError(e.message); });
+      .catch(e => { if (active) setError(e instanceof ApiError && e.status === 404
+        ? '请重启本地绘图室以启用新版配置。在运行服务的终端按 Ctrl+C，然后运行 npm start。' : e.message); });
     return () => { active = false; };
   }, []);
   function edit(kind: keyof Providers, fields: Partial<Endpoint>) {
