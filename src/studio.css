@@ -16,6 +16,9 @@
 .studio-brand, .studio-header nav, .studio-navigation button, .studio-tools, .studio-section-heading > div, .studio-caption > div:last-child { display: flex; align-items: center; }
 .studio-brand { gap: 7px; }
 .studio-brand strong { font-size: 22px; letter-spacing: -1.1px; font-weight: 650; white-space: nowrap; }
+.studio-brand .studio-repo { display: grid; place-items: center; flex: none; width: 32px; height: 32px; color: var(--secondary); }
+.studio-repo::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: url('../docs/images/github-mark.svg') center / contain no-repeat; }
+.studio-brand .studio-repo:is(:hover, :focus-visible) { color: var(--strong); background: var(--hover); }
 .studio-navigation { align-self: stretch; gap: 22px; font-size: 13px; }
 .studio-navigation button { padding: 0 2px; position: relative; align-self: stretch; gap: 7px; color: var(--muted); }
 .studio-navigation button[aria-pressed=true], .studio-navigation button:hover { color: var(--strong); }
@@ -26,7 +29,7 @@
 .studio button:disabled { opacity: .45; cursor: default; }
 .studio-workspace { display: grid; --chat-width: clamp(320px, 34vw, 510px); grid-template-columns: minmax(0, 1fr) var(--chat-width); transition: grid-template-columns .24s cubic-bezier(.2,.65,.25,1); flex: 1; min-height: 0; }
 .studio-chat, .studio-canvas { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.studio-chat { border-left: 1px solid var(--line); overflow: hidden; }
+.studio-chat { box-shadow: inset 1px 0 var(--line); overflow: hidden; }
 .studio-visual, .studio-gallery { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .studio-visual > section { flex: 1; }
 .studio [hidden] { display: none !important; }
@@ -107,7 +110,7 @@
   .studio { --pad: 17px; }.studio-header { min-height: 57px; gap: 16px; }.studio-brand strong { font-size: 17px; }.studio-brand { gap: 1px; }.studio-brand svg { width: 27px; }.studio-header nav { gap: 12px; font-size: 12px; }.studio-header nav svg { display: none; }.studio-tools { gap: 0; }.studio-tools .studio-icon, .studio-tools .theme-toggle { width: 30px; }
   .studio-workspace { display: flex; }
   .studio-chat, .studio-visual { flex: 1; }
-  .studio-chat { border: 0; }
+  .studio-chat { box-shadow: none; }
   .studio[data-panel=chat] .studio-visual, .studio[data-panel=visual] .studio-chat, .studio-tools .studio-chat-toggle { display: none; }
   .studio-navigation .mobile-chat-tab { display: flex; }
   .studio-section-heading { min-height: 48px; }.studio-compose-area { padding-bottom: max(12px, env(safe-area-inset-bottom)); }.studio-mat { padding: 26px; }.studio-empty h2 { font-size: 30px; }.studio-starters { margin-top: 14px; }.studio-caption { min-height: 62px; }
@@ -178,10 +181,11 @@
 .gallery-empty { padding: 18px 0; color: var(--muted); font-size: 13px; }
 .demo-mark { font-size: 10px; letter-spacing: .04em; padding: 2px 5px; border: 1px solid var(--border); color: var(--secondary); }
 .demo-install, .demo-next, .demo-dock a { display: inline-flex; align-items: center; gap: 4px; }
-.demo-install { margin: 0 6px; font-size: 12px; white-space: nowrap; }
+.demo-install { font-size: 12px; white-space: nowrap; }
 .demo-install:hover, .demo-next:hover { text-decoration: underline; text-underline-offset: 4px; }
 .demo-dock { border-top: 1px solid var(--line); padding-top: 12px; }
 .demo-dock p { color: var(--secondary); font-size: 12px; line-height: 1.6; }
+.demo-dock footer { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .demo-dock .demo-next { display: flex; padding: 3px 0 12px; font-size: 13px; }
 .provider-form { display: grid; gap: 18px; font-size: 13px; }
 .provider-form fieldset { border: none; border-top: 1px solid var(--line); margin: 0; padding: 13px 0 0; display: grid; gap: 8px; }
@@ -199,5 +203,4 @@
 @media (max-width: 420px) {
   .studio:has(.demo-mark) .studio-header { gap: 9px; padding-inline: 10px; }
   .demo-mark { font-size: 9px; margin-left: 3px; }
-  .demo-install { margin: 0 2px; }
 }

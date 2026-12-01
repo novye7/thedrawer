@@ -225,7 +225,10 @@ export function DrawingStudio() {
     <button type="button" className="studio-icon" aria-label={label} title={label} onClick={click} disabled={disabled}>{icon}</button>;
   return <main className="studio" data-panel={mobile} data-chat-open={chatOpen}>
     <header className="studio-header">
-      <div className="studio-brand"><Logo size={38}/><strong>The Drawer</strong>{publicDemo && <span className="demo-mark">Demo</span>}</div>
+      <div className="studio-brand">
+        <Logo size={38}/><strong>The Drawer</strong>{publicDemo && <span className="demo-mark">Demo</span>}
+        <a className="studio-repo" href={projectUrl} target="_blank" rel="noreferrer" aria-label="The Drawer 的 GitHub 仓库" title="GitHub 仓库"/>
+      </div>
       <nav className="studio-navigation" aria-label="工作区">
         <button className="mobile-chat-tab" aria-pressed={mobile === 'chat'} onClick={openChat}><MessageSquare size={15}/>对话</button>
         <button aria-pressed={surface === 'canvas' && (!compact || mobile === 'visual')} onClick={() => chooseSurface('canvas')}><Scan size={15}/>画布</button>
@@ -233,7 +236,7 @@ export function DrawingStudio() {
       </nav>
       <div className="studio-tools"><button className="studio-chat-toggle" aria-controls="studio-chat" aria-expanded={chatOpen} onClick={() => chatOpen ? setChatOpen(false) : openChat()}>
         {chatOpen ? <PanelRightClose size={16}/> : <PanelRightOpen size={16}/>}<span>{chatOpen ? '收起对话' : '展开对话'}</span>
-      </button>{publicDemo ? <a className="demo-install" href={projectUrl + '#本地使用'} target="_blank" rel="noreferrer">本地使用<ArrowUpRight size={14}/></a> : button('服务配置', <SlidersHorizontal size={17}/>, () => void openPanel('settings'))}<ThemeButton/></div>
+      </button>{!publicDemo && button('服务配置', <SlidersHorizontal size={17}/>, () => void openPanel('settings'))}<ThemeButton/></div>
     </header>
     <div className="studio-workspace">
       <div className="studio-visual">
@@ -269,7 +272,9 @@ export function DrawingStudio() {
           {publicDemo ? <div className="demo-dock">
             {attached && <div className="studio-attached"><img src={attached.thumbnailUrl} alt=""/><span>{attached.name}</span>{button('移除参考图', <X size={13}/>, removeReference)}</div>}
             {attached && <button className="demo-next" disabled={busy} onClick={() => void submit(attached.width > attached.height ? '做成竖幅海报' : '改成横幅，左侧留白')}>以此图试另一种构图 <ArrowUpRight size={14}/></button>}
-            <p>互动演示使用预置作品，选择保存在当前标签页。</p>
+            <footer><p>互动演示使用预置作品，选择保存在当前标签页。</p>
+              <a className="demo-install" href={projectUrl + '#本地使用'} target="_blank" rel="noreferrer">本地使用<ArrowUpRight size={13}/></a>
+            </footer>
           </div> : <form className="studio-compose" onSubmit={e => { e.preventDefault(); void submit(draft); }}>
             {reference && <div className="studio-attached">{attached && <img src={attached.thumbnailUrl} alt=""/>}<span>{attached?.name || '参考图'}</span>{button('移除参考图', <X size={13}/>, removeReference)}</div>}
             <textarea aria-label="创作想法" placeholder={last?.phase === 'question' ? '回答 Agent，或补充想法…' : turns.length ? '继续聊，或告诉我怎么改…' : '描述你想画的画面…'} value={draft} ref={input}

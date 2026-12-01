@@ -1,4 +1,4 @@
-# The Drawer · 绘图室
+# The Drawer · 绘图室 &nbsp; [<img src="docs/images/github-mark.svg" width="22" height="22" alt="GitHub 仓库">](https://github.com/novye7/thedrawer)
 
 和绘图 Agent 一起画图。左侧放作品，右侧聊想法。从一句描述开始，选构图、查参考、出图，再拿着上一版继续改。作品、画册和对话都保存在自己的电脑上。
 
