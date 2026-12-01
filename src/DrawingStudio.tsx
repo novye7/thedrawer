@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Expand, Globe2, History, ImagePlus, Images, Layers2, LoaderCircle, MessageSquare, Plus, Scan, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Expand, Globe2, History, ImagePlus, Images, Layers2, LoaderCircle, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Scan, SlidersHorizontal, X } from 'lucide-react';
 import { api, ApiError, type Work } from './api';
 import { ThemeButton } from './Theme';
+import { baseView, readDrawerView, toDrawerState } from './view-history';
+import { mobilePanelAt, surfaceAt, type MobilePanel, type Surface } from './workspace-location';
+import WorkGallery from './WorkGallery';
 import { Logo } from './Logo';
 import { StudioDialog } from './StudioDialog';
 import { isWorking, type Conversation, type StudioImage, type StudioStatus, type Turn } from './studio-types';
@@ -19,6 +22,8 @@ function initialChat() {
   if (params.has('chat')) return validId(params.get('chat'));
   try { return validId(sessionStorage.getItem('drawer-studio-chat')); } catch { return null; }
 }
+const currentSurface = () => surfaceAt(location.pathname);
+const compactQuery = '(max-width: 740px)';
 type Panel = 'history' | 'references' | 'settings' | 'zoom' | null;
 
 function TurnView({ turn, last, busy, select, answer }: { turn: Turn; last: boolean; busy: boolean; select: (image: StudioImage) => void; answer: (text: string) => void }) {
@@ -46,7 +51,24 @@ export function DrawingStudio() {
   const [reference, setReference] = useState<string | null>(() => validId(new URLSearchParams(location.search).get('ref')));
   const [preview, setPreview] = useState<StudioImage | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
-  const [mobile, setMobile] = useState<'chat' | 'canvas'>('chat');
+  const [surface, setSurface] = useState<Surface>(currentSurface);
+  const [mobile, setMobile] = useState<MobilePanel>(() => mobilePanelAt(location.pathname, history.state));
+  const [compact, setCompact] = useState(() => matchMedia(compactQuery).matches);
+  const [chatOpen, setChatOpen] = useState(() => {
+    try { return localStorage.getItem('drawer-chat-open') !== 'false'; } catch { return true; }
+  });
+  const chatVisible = compact ? mobile === 'chat' : chatOpen;
+  const galleryView = useRef(readDrawerView(history.state) || baseView());
+  const [galleryVisited, setGalleryVisited] = useState(() => currentSurface() === 'gallery');
+  useEffect(() => {
+    const media = matchMedia(compactQuery);
+    const resize = () => setCompact(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem('drawer-chat-open', String(chatOpen)); } catch { /* Session only. */ }
+  }, [chatOpen]);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -66,10 +88,11 @@ export function DrawingStudio() {
   const canvas = preview || attached || images.at(-1) || example;
   const isExample = canvas === example && !attached && !preview && !images.length;
   const updateUrl = (chat: string | null, ref: string | null = null) => {
-    const url = new URL('/', location.origin);
+    const url = new URL(location.href);
+    url.searchParams.delete('chat'); url.searchParams.delete('ref');
     if (chat) url.searchParams.set('chat', chat);
     if (ref) url.searchParams.set('ref', ref);
-    history.replaceState(null, '', url);
+    history.replaceState(history.state, '', url);
     try {
       if (chat) sessionStorage.setItem('drawer-studio-chat', chat);
       else sessionStorage.removeItem('drawer-studio-chat');
@@ -95,6 +118,31 @@ export function DrawingStudio() {
     }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [id]);
+  // Browser navigation changes the visual surface while the current conversation stays mounted.
+  useEffect(() => {
+    function restore() {
+      const next = currentSurface();
+      setSurface(next); setMobile(mobilePanelAt(location.pathname, history.state));
+      if (next === 'gallery') setGalleryVisited(true);
+      updateUrl(thread || sending ? id : null, reference);
+    }
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [id, !!thread, sending, reference]);
+  function chooseSurface(next: Surface) {
+    if (next !== currentSurface() || (compact && mobile === 'chat')) {
+      const url = new URL(location.href);
+      url.pathname = next === 'gallery' ? '/board' : '/';
+      history.pushState({ ...toDrawerState(galleryView.current), galleryStep: false, mobilePanel: 'visual' }, '', url);
+    }
+    if (next === 'gallery') setGalleryVisited(true);
+    setSurface(next); setMobile('visual');
+  }
+  function openChat() {
+    if (compact && mobile !== 'chat') history.pushState({ ...history.state, galleryStep: false, mobilePanel: 'chat' }, '');
+    setChatOpen(true); setMobile('chat');
+    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+  }
   const waiting = isWorking(last);
   useEffect(() => {
     if (!waiting) return;
@@ -121,7 +169,7 @@ export function DrawingStudio() {
     const chat = next || crypto.randomUUID();
     activeId.current = chat; pending.current = null; sendLock.current = false;
     setLoading(!!next); setSending(false); setThread(null); setDraft(''); setReference(null); setPreview(null);
-    setError(''); setPanel(null); setMobile('chat'); stayAtBottom.current = true;
+    setError(''); setPanel(null); openChat(); stayAtBottom.current = true;
     updateUrl(next || null); setId(chat);
     requestAnimationFrame(() => input.current?.focus());
   }
@@ -167,20 +215,25 @@ export function DrawingStudio() {
   }
   function useReference(image: StudioImage) {
     updateUrl(thread ? id : null, image.id);
-    setReference(image.id); setPreview(null); setPanel(null); setMobile('chat');
-    requestAnimationFrame(() => input.current?.focus());
+    setWorks(current => current.some(w => w.id === image.id) ? current : [image, ...current]);
+    setReference(image.id); setPreview(null); setPanel(null); openChat();
   }
   const button = (label: string, icon: React.ReactNode, click: () => void, disabled = false) =>
     <button type="button" className="studio-icon" aria-label={label} title={label} onClick={click} disabled={disabled}>{icon}</button>;
-  return <main className="studio" data-panel={mobile}>
+  return <main className="studio" data-panel={mobile} data-chat-open={chatOpen}>
     <header className="studio-header">
-      <a className="studio-brand" href="/" aria-label="The Drawer 首页"><Logo size={38}/><strong>The Drawer</strong></a>
-      <nav aria-label="工作区"><a href="/" aria-current="page"><MessageSquare size={15}/>绘图室</a><a href="/board"><Images size={15}/>作品看板</a></nav>
-      <div className="studio-tools">{button('服务配置', <SlidersHorizontal size={17}/>, () => void openPanel('settings'))}<ThemeButton/></div>
+      <div className="studio-brand"><Logo size={38}/><strong>The Drawer</strong></div>
+      <nav className="studio-navigation" aria-label="工作区">
+        <button className="mobile-chat-tab" aria-pressed={mobile === 'chat'} onClick={openChat}><MessageSquare size={15}/>对话</button>
+        <button aria-pressed={surface === 'canvas' && (!compact || mobile === 'visual')} onClick={() => chooseSurface('canvas')}><Scan size={15}/>画布</button>
+        <button aria-pressed={surface === 'gallery' && (!compact || mobile === 'visual')} onClick={() => chooseSurface('gallery')}><Images size={15}/>画册</button>
+      </nav>
+      <div className="studio-tools"><button className="studio-chat-toggle" aria-controls="studio-chat" aria-expanded={chatOpen} onClick={() => chatOpen ? setChatOpen(false) : openChat()}>
+        {chatOpen ? <PanelLeftClose size={16}/> : <PanelLeftOpen size={16}/>}<span>{chatOpen ? '收起对话' : '展开对话'}</span>
+      </button>{button('服务配置', <SlidersHorizontal size={17}/>, () => void openPanel('settings'))}<ThemeButton/></div>
     </header>
-    <div className="studio-mobile-tabs"><button aria-pressed={mobile === 'chat'} onClick={() => setMobile('chat')}>对话</button><button aria-pressed={mobile === 'canvas'} onClick={() => setMobile('canvas')}>画布{images.length > 0 && <span>{images.length}</span>}</button></div>
     <div className="studio-workspace">
-      <section className="studio-chat" aria-label="创作对话">
+      <section id="studio-chat" className="studio-chat" aria-label="创作对话" inert={!chatVisible}>
         <header className="studio-section-heading"><h1>{thread?.title || '创作对话'}</h1><div>
           {button('历史对话', <History size={17}/>, () => void openPanel('history'))}
           {button('新对话', <Plus size={18}/>, () => switchChat(), !turns.length && !draft && !reference && !error)}
@@ -189,7 +242,7 @@ export function DrawingStudio() {
           {!turns.length && !loading && <div className="studio-empty"><Logo size={44}/><h2>想画点什么？</h2>
             <div className="studio-starters">{starters.map(text => <button key={text} onClick={() => { setDraft(text); input.current?.focus(); }}>{text}<ArrowUpRight size={13}/></button>)}</div>
           </div>}
-          {turns.map((turn, i) => <TurnView key={turn.id} turn={turn} last={i === turns.length - 1} busy={busy} answer={text => void submit(text)} select={work => { setPreview(work); setMobile('canvas'); }}/>)}
+          {turns.map((turn, i) => <TurnView key={turn.id} turn={turn} last={i === turns.length - 1} busy={busy} answer={text => void submit(text)} select={work => { setPreview(work); chooseSurface('canvas'); }}/>)}
         </div>
         <div className="studio-compose-area">
           {error && <p className="studio-error" role="alert">{error}</p>}
@@ -205,7 +258,8 @@ export function DrawingStudio() {
           </form>
         </div>
       </section>
-      <section className="studio-canvas" aria-label="画布">
+      <div className="studio-visual">
+      <section className="studio-canvas" aria-label="画布" hidden={surface !== 'canvas'}>
         <header className="studio-section-heading"><h2><Scan size={16}/>画布</h2>{canvas && button('放大作品', <Expand size={16}/>, () => setPanel('zoom'))}</header>
         <div className="studio-mat">
           {canvas ? <button key={canvas.id} className="studio-print" onClick={() => setPanel('zoom')} aria-label={'放大 ' + canvas.name}><img alt={canvas.name} src={canvas.imageUrl}/></button> : <Layers2 className="studio-blank-icon" size={38} strokeWidth={1}/>}
@@ -216,11 +270,15 @@ export function DrawingStudio() {
           <a className="studio-icon" href={canvas.imageUrl + '?download=1'} download aria-label="下载原图" title="下载原图"><ArrowDownToLine size={17}/></a>
         </div></footer>}
       </section>
+      {galleryVisited && <section className="studio-gallery" aria-label="画册" hidden={surface !== 'gallery'}>
+        <WorkGallery onViewChange={view => { galleryView.current = view; }} active={surface === 'gallery' && (!compact || mobile === 'visual')} onUseReference={useReference}/>
+      </section>}
+      </div>
     </div>
     {panel && <StudioDialog title={{ history: '历史对话', references: '选择参考图', settings: '服务配置', zoom: canvas?.name || '画布' }[panel]} large={panel === 'zoom'} close={() => setPanel(null)}>
       {panel === 'zoom' && canvas && <img className="studio-full-image" src={canvas.imageUrl} alt={canvas.name}/>}
       {panel === 'history' && <div className="studio-history">{!status?.conversations.length && <p>还没有保存的对话。</p>}{status?.conversations.map(c => <button key={c.id} onClick={() => c.id === id ? setPanel(null) : switchChat(c.id)}><MessageSquare size={15}/><span>{c.title}</span><small>{date(c.updatedAt)}</small></button>)}</div>}
-      {panel === 'references' && <div className="studio-picker">{!available.length && <p>作品看板中暂无图片。</p>}{available.map(w => <button key={w.id} onClick={() => useReference(w)}><img src={w.thumbnailUrl} alt="" loading="lazy"/><span>{w.name}</span>{reference === w.id && <Check size={14}/>}</button>)}</div>}
+      {panel === 'references' && <div className="studio-picker">{!available.length && <p>作品看板中暂无图片。</p>}{available.map(w => <button key={w.id} aria-pressed={reference === w.id} title={w.name} onClick={() => useReference(w)}><img src={w.thumbnailUrl} alt="" loading="lazy"/><span>{w.name}</span>{reference === w.id && <Check size={14}/>}</button>)}</div>}
       {panel === 'settings' && <><dl className="studio-settings"><dt>对话模型</dt><dd>{status?.model || '待配置'}</dd><dt>绘图模型</dt><dd>{status?.imageConfigured ? status.imageModel : '待配置'}</dd><dt>联网检索</dt><dd>{status?.search || '—'}</dd></dl><p className="studio-config-help"><BookOpen size={15}/>在服务端 .env 中修改配置后重启生效。</p></>}
     </StudioDialog>}
   </main>;

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Logo } from './Logo';
 import {GeneratingStrip} from './GeneratingStrip';
-import {ThemeButton} from './Theme';
-import {ClipboardCopy,ClipboardPaste,MessageSquare,Shuffle} from 'lucide-react';
+import {ClipboardCopy,ClipboardPaste,Shuffle} from 'lucide-react';
 import type {Job} from './api';
 
 const GLYPHS = '○◆△□●◇▽☉⊕⊗※〄〆〇亠人八冂刀力匕又口土女宀广彳心戈户手日月木止水火爪片牙犬玉瓦甘生用田白皮皿目矢石示禾穴立竹米糸网羊羽老耳肉臣自舌舟色虫血行衣角言谷貝走足身車辛酉里金長門阜雨青非面革音頁風飛食馬骨高鬼魚鳥鹿黑齿龙ドフミヘソシラタヌネアゥィェォャュョッ가나다라마바사아자차카타파하ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎабвгдежзийклмнопрстуфхцчшщъыьэюяαβγδεζηθικλμνξοπρστυφχψωאבגדהוזחטיכלמנסעפצקרשת0123456789+×÷=≠≈∞°§';
@@ -26,7 +25,7 @@ export function BoardHeader({job,extra=0,loading=false,onCopyPrompt,onOpenCompos
   const visible=!!displayJob||displayLoading;
   const [seed, setSeed] = useState(0);
   const items = useMemo<Scatter[]>(() => {
-    const count = 26;
+    const count = 16;
     return Array.from({ length: count }, (_, i) => {
       const roll = Math.random();
       const kind: Scatter['kind'] = roll < 0.12 ? 'logo' : roll < 0.42 ? 'word' : roll < 0.55 ? 'frag' : 'glyph';
@@ -34,7 +33,7 @@ export function BoardHeader({job,extra=0,loading=false,onCopyPrompt,onOpenCompos
       return {
         kind, char,
         left: (i + 0.12 + Math.random() * 0.66) / count * 100,
-        top: 4 + Math.random() * 40,
+        top: 3 + Math.random() * 14,
         size: kind === 'logo' ? 10 + Math.random() * 9 : kind === 'word' || kind === 'frag' ? 10 + Math.random() * 3 : 9 + Math.random() * 11,
         rot: -12 + Math.random() * 24,
         opacity: kind === 'word' ? 0.45 + Math.random() * 0.3 : kind === 'logo' ? 0.25 + Math.random() * 0.4 : 0.14 + Math.random() * 0.4,
@@ -43,8 +42,7 @@ export function BoardHeader({job,extra=0,loading=false,onCopyPrompt,onOpenCompos
       };
     });
   }, [seed]);
-  return <div className="board-header" data-active={active}><button type="button" className="board-header-refresh" aria-label="换一批乱码排版" title="换一批乱码排版" onClick={() => setSeed(seed + 1)}>
-    <Logo size={60} />
+  return <div className="board-header" data-active={active}><h2>最近作品</h2><button type="button" className="board-header-refresh" aria-label="换一批乱码排版" title="换一批乱码排版" onClick={() => setSeed(seed + 1)}>
     <div className="board-header-scatter">
       <div className="board-header-idle" aria-hidden="true">{items.map((s, i) => <span key={`${seed}-${i}`} className="board-header-glyph" data-from-left={s.fromLeft} style={{
         left: `${s.left}%`, top: `${s.top}px`, fontSize: `${s.size}px`,
@@ -53,10 +51,8 @@ export function BoardHeader({job,extra=0,loading=false,onCopyPrompt,onOpenCompos
       {visible&&<GeneratingStrip key={displayJob?.id||'loading'} name={displayJob?.name||displayJob?.prompt.replace(/[\n\r]/g,' ').slice(0,12)||'加载图片'} startedAt={displayJob?.createdAt||loadedAt} loading={displayLoading} leaving={!active} extra={extra}/>}
     </div>
   </button><div className="board-header-actions">
-    <a className="icon" href="/" aria-label="打开绘图室" title="打开绘图室"><MessageSquare size={18}/></a>
     <button type="button" className="icon" aria-label="复制建图指令" title="复制建图指令，粘贴到 ChatGPT" onClick={onCopyPrompt}><ClipboardCopy size={18}/></button>
     <button type="button" className="icon" aria-label="粘贴提示词生成" title="粘贴 ChatGPT 给出的批量提示词" onClick={onOpenComposer}><ClipboardPaste size={18}/></button>
     <button type="button" className="icon" aria-label="随机浏览" title="全局随机浏览" disabled={!canRandomBrowse} onClick={onRandomBrowse}><Shuffle size={18}/></button>
-    <ThemeButton/>
   </div></div>;
 }

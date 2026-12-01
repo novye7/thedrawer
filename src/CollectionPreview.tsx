@@ -4,8 +4,7 @@ import {collectionLayout,collectionRegion} from './collection-layout';
 import {iterationLayout} from './iteration-layout';
 import {IterationGraph} from './IterationGraph';
 
-export function CollectionPreview({works,kind,cover,coverImage=true}:{works:Work[];kind:string;cover:Rect;coverImage?:boolean}){
-  const viewport={width:window.innerWidth,height:window.innerHeight};
+export function CollectionPreview({works,kind,cover,coverImage=true,viewport}:{viewport:{width:number;height:number};works:Work[];kind:string;cover:Rect;coverImage?:boolean}){
   if(kind==='iterations'){
     const full=iterationLayout(works);
     const region=collectionRegion(cover,viewport,full.width/(full.height+32));if(!region)return null;

@@ -2,14 +2,13 @@ import {useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type 
 import { Archive, ArchiveRestore, ArrowDownToLine, Heart, ImagePlus, Info, X } from 'lucide-react';
 import type {Work} from './api';
 import {Logo} from './Logo';
-import {ThemeButton} from './Theme';
 import {viewerDetailsLayout} from './viewer-details-layout';
 import {ViewerImage} from './ViewerImage';
 
-export type ImageDetailProps={work:Work;previous?:()=>void;next?:()=>void;favorite:()=>void;tuck:()=>void;busy:boolean;close?:()=>void;position:number;total:number;onNavigate:(index:number)=>void;detailsOpen:boolean;onOpenDetails:(button:HTMLButtonElement)=>void};
+export type ImageDetailProps={work:Work;onUseReference:(work:Work)=>void;previous?:()=>void;next?:()=>void;favorite:()=>void;tuck:()=>void;busy:boolean;close?:()=>void;position:number;total:number;onNavigate:(index:number)=>void;detailsOpen:boolean;onOpenDetails:(button:HTMLButtonElement)=>void};
 
 // Both browsing modes share the same image information and local actions.
-export function ImageDetail({work,favorite,tuck,busy,close,position,total,onNavigate,detailsOpen,onOpenDetails,details,expanded=false}:ImageDetailProps&{details?:ReactNode;expanded?:boolean}){
+export function ImageDetail({work,onUseReference,favorite,tuck,busy,close,position,total,onNavigate,detailsOpen,onOpenDetails,details}:ImageDetailProps&{details?:ReactNode}){
   const infoId=useId();
   const [summaryWorkId,setSummaryWorkId]=useState<string|null>(null);
   useEffect(()=>{
@@ -56,9 +55,8 @@ export function ImageDetail({work,favorite,tuck,busy,close,position,total,onNavi
         </div>
       </div>
       <div className="viewer-tools">
-        <a className="icon" href={'/?ref=' + work.id} aria-label="在绘图室中修改" title="在绘图室中修改"><ImagePlus size={18}/></a>
+        <button className="icon detail-reference" onClick={()=>onUseReference(work)} title="加入当前对话"><ImagePlus size={16}/><span>用作参考</span></button>
         <button className="icon preference-action" disabled={busy} onClick={favorite} aria-label={work.favoriteAt?'取消喜欢':'喜欢'} aria-pressed={!!work.favoriteAt} title={work.favoriteAt?'取消喜欢 · F':'喜欢 · F'}><Heart size={18} fill={work.favoriteAt?'currentColor':'none'}/></button>
-        {(close||expanded)&&<ThemeButton/>}
         <button className="icon preference-action" disabled={busy} onClick={tuck} aria-label={work.tuckedAt?'放回原位':'收起'} title={work.tuckedAt?'放回原位 · H':'收起 · H'}>{work.tuckedAt?<ArchiveRestore size={18}/>:<Archive size={18}/>}</button>
         <a className="icon" href={`${work.imageUrl}?download=1`} download aria-label="下载原图" title="下载原图"><ArrowDownToLine size={18}/></a>
         {close&&<button className="icon" onClick={close} aria-label="关闭大图" title="关闭"><X size={20}/></button>}

@@ -98,7 +98,7 @@
 @media(max-width:600px){.split-browser{height:calc(100dvh - 158px)}.split-gallery{padding-right:8px}.split-detail{margin-left:0}}
 /* Shrink the split frame from the centred gallery rather than fading the whole view in:
    the overlay covers the viewport, so a fading one would flash the board through itself. */
-.split-browser[data-details-open=true]{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:240px minmax(0,1fr) minmax(0,25vw);grid-template-rows:minmax(0,1fr) auto;gap:32px;padding:32px;width:auto;height:auto;max-width:none;margin:0;background:var(--viewer);overflow:hidden;animation:split-details-in .3s cubic-bezier(.22,.68,.25,1)}
+.split-browser[data-details-open=true]{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:240px minmax(0,1fr) minmax(0,25vw);grid-template-rows:minmax(0,1fr) auto;gap:32px;padding:32px;width:auto;height:auto;max-width:none;margin:0;background:var(--viewer);overflow:hidden;animation:viewer-image-in .2s ease-out}
 .split-browser[data-details-open=true]>.split-gallery{grid-column:1;grid-row:1;min-height:0;padding:0}
 /* Dissolving the section lets the picture, the footer and the readout share one grid. */
 .split-browser[data-details-open=true]>.split-detail{display:contents}
@@ -115,7 +115,6 @@
 .split-browser[data-details-open=true] .viewer-tools{grid-column:3;grid-row:1;gap:8px}
 .split-browser[data-details-open=true] .viewer-tools .icon{width:40px;height:40px}
 @media(max-width:900px){.split-browser[data-details-open=true] .viewer-footer{grid-template-columns:minmax(0,1fr) auto;padding:12px 12px calc(12px + env(safe-area-inset-bottom));gap:12px}.split-browser[data-details-open=true] .image-name{grid-column:1 / -1}.split-browser[data-details-open=true] .viewer-tools{grid-column:2;grid-row:2;gap:6px}.split-browser[data-details-open=true] .viewer-tools .icon{width:32px;height:36px}}
-@keyframes split-details-in{from{transform:scale(calc((100vw - 480px)/100vw))}}
 
 /* The shared boundary is also the browsing control, with no numeric counter. */
 .viewer-footer{position:relative;border-top:0}
@@ -147,24 +146,7 @@
 @container image-detail (max-width:260px){.split-detail .image-name{gap:4px}.split-detail .image-name .image-info-control .icon{width:20px}.split-detail .image-name .image-info-control .icon svg{width:14px;height:14px}}
 
 .board[data-collection-preview=true] .masonry-column>div:not(:has(.collection-card:hover)){opacity:.22;filter:grayscale(.8)}
-.collection-content,.split-gallery{view-transition-name:drawer-gallery}
-.split-detail{view-transition-name:drawer-detail}
-::view-transition-group(drawer-gallery){animation-duration:.42s;animation-timing-function:cubic-bezier(.22,.68,.25,1)}
-::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
-/* The drawer view-transition names still animate through the browser's default groups,
-   while the detail slide only applies to the fullscreen viewer's own transition. */
-::view-transition-old(drawer-gallery),::view-transition-new(drawer-gallery){animation-duration:.42s;animation-timing-function:ease}
-.work-details{view-transition-name:drawer-work-details}
-/* While expanded, the frame transitions as a single surface: the picture, the reading
-   panel and the footer move with it instead of cross-fading over their former selves. */
-.split-browser[data-details-open=true]{view-transition-name:drawer-split}
-.split-browser[data-details-open=true]>.split-gallery,.split-browser[data-details-open=true]>.split-detail,.split-browser[data-details-open=true] .work-details{view-transition-name:none}
-:root[data-details-motion=transition]::view-transition-group(drawer-split){animation-duration:.36s;animation-timing-function:cubic-bezier(.22,.68,.25,1)}
-:root[data-details-motion=transition]::view-transition-old(drawer-split){animation:viewer-image-out .2s ease both}
-:root[data-details-motion=transition]::view-transition-new(drawer-split){animation:viewer-image-in .24s ease both}
-:root[data-details-motion=transition] .split-browser[data-details-open=true]{animation:none}
-:root[data-details-motion=transition] .split-browser[data-details-open=true] .viewer-stage{transition:none}
-@media(prefers-reduced-motion:reduce){.split-gallery .tile img{transition:none}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none}}
+@media(prefers-reduced-motion:reduce){.split-gallery .tile img{transition:none}}
 
 /* Card positions are derived from IDs, so background updates never shuffle them. */
 .masonry[data-scattered=true] .masonry-columns{gap:32px;padding:12px 0 20px}

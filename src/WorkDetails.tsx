@@ -15,8 +15,9 @@ export function WorkDetails({work,source,open,onShowSource,onClose}:{work:Work;s
       event.preventDefault();event.stopImmediatePropagation();onClose();
     }
     // Consume Escape before the fullscreen viewer or album history handles it.
-    window.addEventListener('keydown',escape,true);
-    return()=>window.removeEventListener('keydown',escape,true);
+    const pane=panel.current?.closest<HTMLElement>('.gallery-frame');
+    pane?.addEventListener('keydown',escape,true);
+    return()=>pane?.removeEventListener('keydown',escape,true);
   },[open,onClose]);
   async function copyText(field:'prompt'|'intent'){
     const text=work[field];if(!text)return;

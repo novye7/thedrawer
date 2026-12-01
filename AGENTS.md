@@ -2,7 +2,7 @@
 
 ## Product & Architecture
 
-The Drawer combines an in-browser drawing Agent at `/`, a personal image board at `/board`, and an external Agent workbench. Studio conversations use server-side tool calling for clarification, reference searches and single-image creation/editing. Share the backend job, archive and work contracts between entry points. Preserve the lightweight board, on-demand JSON composer, and centered masonry. Keep the studio in the established grayscale visual style with concise labels.
+The Drawer has one browser workspace with a collapsible drawing conversation beside the canvas or gallery. `/board` opens the gallery in that workspace. Keep the current draft, reference and gallery position when switching surfaces. External Agents use the same backend through the workbench. Studio conversations use server-side tool calling for clarification, reference searches and single-image creation/editing. Share the backend job, archive and work contracts between entry points. Preserve the lightweight board, on-demand JSON composer, and centered masonry. Keep the studio in the established grayscale visual style with concise labels.
 
 ## Project Structure
 
