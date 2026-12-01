@@ -24,9 +24,9 @@
 .studio .studio-icon, .studio .theme-toggle { width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; background: transparent; border: 0; color: var(--secondary); flex: none; }
 .studio .studio-icon:hover, .studio .theme-toggle:hover, .studio-attach:hover { background: var(--hover); color: var(--strong); }
 .studio button:disabled { opacity: .45; cursor: default; }
-.studio-workspace { display: grid; --chat-width: clamp(320px, 34vw, 510px); grid-template-columns: var(--chat-width) minmax(0, 1fr); transition: grid-template-columns .24s cubic-bezier(.2,.65,.25,1); flex: 1; min-height: 0; }
+.studio-workspace { display: grid; --chat-width: clamp(320px, 34vw, 510px); grid-template-columns: minmax(0, 1fr) var(--chat-width); transition: grid-template-columns .24s cubic-bezier(.2,.65,.25,1); flex: 1; min-height: 0; }
 .studio-chat, .studio-canvas { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.studio-chat { border-right: 1px solid var(--line); overflow: hidden; }
+.studio-chat { border-left: 1px solid var(--line); overflow: hidden; }
 .studio-visual, .studio-gallery { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .studio-visual > section { flex: 1; }
 .studio [hidden] { display: none !important; }
@@ -34,7 +34,7 @@
 .studio-chat-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; font-size: 12px; white-space: nowrap; }
 .studio-chat-toggle:hover { background: var(--hover); }
 @media (min-width: 741px) {
-  .studio[data-chat-open=false] .studio-workspace { grid-template-columns: 0px minmax(0,1fr); }
+  .studio[data-chat-open=false] .studio-workspace { grid-template-columns: minmax(0,1fr) 0px; }
   .studio[data-chat-open=false] .studio-chat { visibility: hidden; }
 }
 .studio-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 0 var(--pad); flex: none; }
@@ -176,3 +176,28 @@
 @media (hover: none) { .gallery-reference { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .studio-workspace, .gallery-reference { transition: none; } }
 .gallery-empty { padding: 18px 0; color: var(--muted); font-size: 13px; }
+.demo-mark { font-size: 10px; letter-spacing: .04em; padding: 2px 5px; border: 1px solid var(--border); color: var(--secondary); }
+.demo-install, .demo-next, .demo-dock a { display: inline-flex; align-items: center; gap: 4px; }
+.demo-install { margin: 0 6px; font-size: 12px; white-space: nowrap; }
+.demo-install:hover, .demo-next:hover { text-decoration: underline; text-underline-offset: 4px; }
+.demo-dock { border-top: 1px solid var(--line); padding-top: 12px; }
+.demo-dock p { color: var(--secondary); font-size: 12px; line-height: 1.6; }
+.demo-dock .demo-next { display: flex; padding: 3px 0 12px; font-size: 13px; }
+.provider-form { display: grid; gap: 18px; font-size: 13px; }
+.provider-form fieldset { border: none; border-top: 1px solid var(--line); margin: 0; padding: 13px 0 0; display: grid; gap: 8px; }
+.provider-form legend { padding: 0 8px 0 0; font-weight: 600; }
+.provider-form label { display: grid; grid-template-columns: 70px minmax(0,1fr); align-items: center; gap: 8px; color: var(--secondary); }
+.provider-form :is(input:not([type=checkbox]),select) { width: 100%; padding: 6px 8px; min-height: 33px; color: var(--ink); border: 1px solid var(--border); background: var(--white); font: inherit; border-radius: 0; }
+.provider-form .provider-check { display: flex; justify-content: flex-start; margin-left: 78px; font-size: 11px; }
+.provider-form input[type=checkbox] { margin: 0; accent-color: var(--strong); }
+.provider-form .clear-provider-key { justify-self: start; margin-left: 78px; color: var(--secondary); font-size: 11px; padding: 0; }
+.provider-form .clear-provider-key:hover { text-decoration: underline; }
+.studio-result { margin-top: 8px; }
+.provider-form footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.provider-form footer small { color: var(--secondary); line-height: 1.5; }
+.studio .provider-form footer button { padding: 8px 13px; white-space: nowrap; background: var(--strong); color: var(--surface); }
+@media (max-width: 420px) {
+  .studio:has(.demo-mark) .studio-header { gap: 9px; padding-inline: 10px; }
+  .demo-mark { font-size: 9px; margin-left: 3px; }
+  .demo-install { margin: 0 2px; }
+}

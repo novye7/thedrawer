@@ -10,7 +10,7 @@ function bounded(value, limit) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= limit;
 }
 
-export async function createDrawingAgent({ storage, config, works, jobs, submitJob, atomicJson, fetchImpl }) {
+export async function createDrawingAgent({ storage, config, getConfig = () => config, works, jobs, submitJob, atomicJson, fetchImpl }) {
   const dir = join(storage, 'conversations');
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const threads = new Map();
@@ -55,6 +55,7 @@ export async function createDrawingAgent({ storage, config, works, jobs, submitJ
   }
   const snapshot = thread => ({ ...thread, turns: thread.turns.map(view) });
   async function run(thread) {
+    const config = getConfig();
     const turn = thread.turns.at(-1);
     const messages = [{ role: 'system', content: mission }];
     const allowed = new Set();
@@ -144,7 +145,7 @@ export async function createDrawingAgent({ storage, config, works, jobs, submitJ
         if (previous.text !== text || previous.referenceId !== referenceId) throw new AgentError('消息编号已被其他内容使用。', 409);
         return snapshot(saved);
       }
-      if (!config.model) throw new AgentError('请在服务端 .env 中配置 AGENT_MODEL。', 503);
+      if (!getConfig().model) throw new AgentError('请先在「服务配置」选择对话模型。', 503);
       if (referenceId !== null && !visible(referenceId)) throw new AgentError('这张参考图已不可用，请重新选择。', 400);
       if (busy.has(id) || (saved && active.has(view(saved.turns.at(-1)).phase))) throw new AgentError('请等待上一轮创作完成。', 409);
       busy.add(id);

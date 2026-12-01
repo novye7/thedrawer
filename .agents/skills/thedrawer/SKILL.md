@@ -7,15 +7,15 @@ description: Use The Drawer workbench to generate and edit images, collect exist
 
 ## Purpose
 
-This is an image playground and personal image library. The human talks to an Agent; the Agent composes prompts or collects specified originals through the shared backend. The minimal board has a lightweight header, a copy-instruction button and an on-demand paste-to-generate composer. Browser batches reuse the maintained runner. Keep creative conversation in Agent chat; do not add persistent forms or mandatory briefs/reviews. The browser drawing studio at `/` uses the same backend job and work contracts. This external workbench also supports batch and library organization.
+The Drawer is a local drawing studio and image library. The browser Agent and this skill share works, references, jobs and albums. Use the skill to draw, iterate, import originals, or organize the user's library.
 
-Run commands from the repository root. Entry point:
+After the user runs `npm run skills:install` in their The Drawer checkout, invoke the workbench from any directory:
 
 ```sh
-node .agents/skills/thedrawer/scripts/drawer.mjs board
+node ~/.agents/skills/thedrawer/scripts/drawer.mjs board
 ```
 
-The helper talks to the local backend at `http://127.0.0.1:8787`, which calls CliProxyAPI on 8317. Credentials remain in backend `.env`. If offline, follow root README and inspect existing processes before starting another server. Do not bypass the backend to call the proxy directly for ordinary drawing.
+For project-only use, run `node .agents/skills/thedrawer/scripts/drawer.mjs board` in the checkout. Throughout the examples below, substitute the installed script path when outside the checkout. JSON input paths are relative to the caller; archives and cache use the checkout's configured data directory. The skill reads the current selection from the running backend. Start the app with `npm start` in the built checkout. The default is `http://127.0.0.1:8787`, configurable via `PORT` or `DRAWER_BACKEND_URL`. Model keys are managed by the local app. Use the backend for drawing and edits.
 
 ## Collecting existing images
 

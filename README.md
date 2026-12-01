@@ -1,132 +1,54 @@
 # The Drawer · 绘图室
 
-在浏览器里和绘图 Agent 聊想法、查参考、生成图片，再基于某一张作品继续改。桌面对话与画布或画册并排，收起对话即可放大浏览区域。手机顶部可切换对话、画布和画册。作品和会话保存在本机。
+和绘图 Agent 一起画图。左侧放作品，右侧聊想法。从一句描述开始，选构图、查参考、出图，再拿着上一版继续改。作品、画册和对话都保存在自己的电脑上。
 
-## 在绘图室中创作
+**[打开互动 Demo](https://thedrawer.iiiwonder.me)** · [本地使用](#本地使用) · [配置 API](docs/providers.md) · [安装配套 skill](#安装配套-skill)
 
-1. 打开首页，描述想画的画面。可以先讨论方向，或直接请 Agent 出一张图。遇到影响画面的选择，Agent 会追问，可以点选或自由回答。
-2. 要核实视觉细节，可以请它联网查参考。检索到的来源可在该轮对话中展开。默认使用免密钥的 [Wikipedia 检索](https://www.mediawiki.org/wiki/API:Search)。配置 `BRAVE_SEARCH_API_KEY` 后使用 [Brave 全网检索](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started)。
-3. 生成结果出现在对话和画布中，可以放大、下载或继续改。点「参考图」可从已有作品里指定原图。也可以在画册的缩略图或大图上点「用作参考」，继续编辑当前草稿。原图和新版本分别保存。
-4. 「历史对话」可重新打开之前的创作。生成期间刷新、切换对话或关闭浏览器，后端会继续本轮任务。服务进程重启后，已落盘的作品和对话可恢复，中断的付费请求由用户决定是否再次发起。
+[![The Drawer 工作区：左侧是横幅蓝晒，右侧通过对话选择构图](docs/images/studio.webp)](https://thedrawer.iiiwonder.me)
 
-## 作品看板与外部 Agent
+## 本地使用
 
-顶部「画册」可查看最近作品、图册和迭代关系。`/board` 直接打开同一工作区的画册。切换画布和画册会保留当前草稿、参考图和浏览位置。在画册内可以用方向键切图、Esc 返回、底栏下载原图，也可复制建图指令和粘贴批量提示词。外部 Agent 仍可通过项目 skill 使用同一套作品与绘图任务接口，看板中选中的作品通过 `selectedWorkId` 同步给外部 Agent。
-
-Agent helper 使用本地应用端口，不接触绘图密钥：
+准备 **Node.js 22.12 或更高版本**和 npm。可以下载并解压 [源码 ZIP](https://github.com/novye7/thedrawer/archive/refs/heads/main.zip)，在解压后的项目目录运行最后三条命令；也可以直接克隆。
 
 ```sh
-node .agents/skills/thedrawer/scripts/drawer.mjs board
-node .agents/skills/thedrawer/scripts/drawer.mjs image WORK_ID
-```
-
-项目 Skill 是 Agent 的文件与工具工作台：`prepare` 仅准备请求；`batch-create` 仅创建探索清单；`batch-run` 在并发上限内执行并可恢复；`batch-status` 汇总状态与报告费用；`batch-import` 整理已有作品，不重新绘图。命令输出统一为一个 JSON 对象，完整文件约定见 `.agents/skills/thedrawer/references/contracts.md`。
-
-主看板将单张图、图册封面与迭代封面统一居中排成瀑布流，最多六列；未收纳的新图自动出现。点击图册或迭代组后进入集合，迭代组内显示版本和真实来源。
-
-迭代组内部以图片框图展示：原图在左，修改版本通过细灰色箭头向右连接；同一来源的多个修改并列为分支，继续修改则进入下一列。大图可滚动浏览，节点保留悬停预览和点击查看。排布由前端根据 `sourceId` 自动完成，Agent 使用原有分组工具即可。
-
-`presentation` 查看当前展示；`present-group JSON` 增加或更新一个对象；`present-batch MANIFEST` 将批次展示成图册；`present-iterations WORK_ID` 收纳图片的可见修改家族。三个分组命令保留其他对象。`present JSON` 用于主动重排整个看板。这些命令只改变展示，不调用绘图 API。
-
-共享接口：`GET /api/board`、`POST /api/selection`、`POST /api/jobs`（generate/edit）、`GET /api/works/:id`。旧需求、评审和回收站接口仍可供 Agent 使用。
-
-提示词请求统一存放在 `data/prompts/<任务 UUID>/request.json`，包含实际 prompt、原始想法、画幅和修改来源。Helper 会自动归档请求；新版本使用新 UUID，旧请求保留。任务结果与费用保存在 `data/jobs/`，图片与元数据保存在 `data/works/`。完整存放规范见项目 skill。
-
-## 启动
-
-需要 Node.js 22.12+，建议 Node.js 24。真实生成或 AI 编辑需要本机 8317 端口的 CliProxyAPI；浏览和收藏原图不需要绘图服务。
-
-```sh
-npm install
-```
-
-需要真实绘图时，在本地 `.env` 设置 `CLIPROXY_API_KEY`；已有配置无需重复填写。未配置密钥时仍可收藏和浏览原图。`IMAGE_MODEL` 指定绘图模型，`IMAGE_CONCURRENCY` 限制同时进行的生成数量（默认 3）；把 `CLIPROXY_BASE_URL` 指向其他 OpenAI 兼容的图片服务即可切换后端。
-
-对话服务调用支持 function calling 的 `/chat/completions`。本机网关默认使用 `grok-4.7`，图片服务使用 `grok-imagine-image-2.0`。图片生成与编辑沿用现有 Grok 接口参数。
-
-| 服务端变量 | 用途 |
-| --- | --- |
-| `AGENT_MODEL` | 对话模型 ID |
-| `AGENT_BASE_URL`、`AGENT_API_KEY` | 可单独配置对话服务。默认使用图片网关地址，同源时可共用网关密钥 |
-| `AGENT_VISION=1` | 将当前参考作品的缩略图发送给支持视觉的对话模型，便于修改和讨论 |
-| `CLIPROXY_BASE_URL`、`CLIPROXY_API_KEY`、`IMAGE_MODEL` | 图片服务的地址、密钥和模型 |
-| `BRAVE_SEARCH_API_KEY` | 可选的全网检索密钥 |
-
-配置示例见 [.env.example](.env.example)。修改后重启服务。网页右上角可查看当前模型与检索服务。服务端保存密钥，联网检索只向搜索服务发送查询词。
-会话保存在 `data/conversations/`。Agent 每轮最多提交一张图，并关联原有 `data/prompts/`、`data/jobs/` 与 `data/works/` 记录。模型按最近 24 轮对话延续上下文。
-
-开发时：
-
-```sh
-npm run dev
-```
-
-打开 http://127.0.0.1:5174 。开发命令同时启动前端与本地服务。
-
-日常使用也可以构建后直接启动：
-
-```sh
+git clone https://github.com/novye7/thedrawer.git
+cd thedrawer
+npm ci
 npm run build
 npm start
 ```
 
-打开 http://127.0.0.1:8787 。这个模式只需一个本地服务进程。
+1. 打开 **[本地绘图室](http://127.0.0.1:8787)**。首次启动附带一张示例作品，可以先浏览和下载。
+2. 点右上角的 **服务配置**，分别填写对话和绘图服务的 API 地址、模型 ID 和密钥，保存即生效。对话需要支持工具调用，绘图可选 xAI Images 或 OpenAI GPT Image。[服务商示例与配置说明](docs/providers.md)
+3. 试着说「画一张蓝晒植物海报，右侧是一枝蕨」。看到结果后点 **用作参考图**，再说「换成横幅，左侧多留一点空白」。两个版本都会出现在画册里。
 
-## 功能
+日常使用只需在项目目录运行 `npm start`。公开 Demo 用预置蓝晒作品演示选构图、查看来源和修改参考图，访客的选择保存在当前浏览器标签页。
 
-- 真实 prompt 生成；支持 1:1、4:3、3:4 画幅选择。
-- 服务端生成任务：页面刷新后可恢复进度；绘图室每轮生成一张，批量入口按并发上限运行。
-- 图片生成后立即保存原图、缩略图、prompt、模型、请求画幅、实际尺寸、耗时与时间。
-- 查看大图、下载原图、基于参考作品继续修改并保留版本来源。
-- 回收站与恢复，不永久删除图片。
-- 需求、作品和任务保存在项目 `data/` 目录；Agent 与网页共同读取。
-- 首次启动导入 API 试验阶段生成的欢迎配图。
+## 画布、对话与画册
 
-密钥只在服务端读取，不传给网页，也不会转发给图片下载地址。服务仅监听本机，不提供公网账户或多用户权限。`data/` 和 `.env` 不进入版本控制；备份作品时复制整个 `data/` 目录。
+| 想做什么 | 在哪里操作 |
+| --- | --- |
+| 先讨论，再动笔 | 在右侧对话中描述方向，Agent 可以追问。需要资料时，直接说「查一下参考」，在回复里展开来源。 |
+| 修改某张作品 | 从画布或画册点「用作参考图」，输入要改的部分。原图与新版本分别保存。 |
+| 比较、整理和下载 | 打开顶部「画册」，浏览相册和版本关系；大图可下载、喜欢或归档。收起右侧对话可放大浏览区域。 |
+| 接续上次的工作 | 点对话标题旁的历史按钮。切换画布和画册会保留当下的草稿和参考图。 |
+| 在手机上操作 | 顶部「对话」「画布」「画册」切换同一份创作上下文。 |
 
-生成超时不会自动重新请求，避免产生重复任务。应用服务重启时，尚未完成的任务会标记为中断；上游服务可能已处理请求，请确认后再重试。已保存的作品会在重启后恢复。
+## 安装配套 skill
 
-## 版本管理
-
-项目使用 Git，主分支为 `main`。代码、项目 Skill、文档及固定演示素材纳入版本控制；`.env`、`data/`、依赖、构建产物与 API 试验输出被忽略。生成作品仍需单独备份整个 `data/` 目录。
-
-悬停图片会缓慢放大；在图册或迭代封面上有意来回移动指针会展开部分预览并淡化其他对象。集合默认使用左右等宽的展开浏览，可切换为紧凑视图。Esc 或浏览器后退逐层返回；集合返回按钮位于左上方。
-
-画册「最近作品」右侧的「随机浏览」从全部可见图片中开始一轮随机大图浏览，包括生成图片和图库原图。左右方向键或底部进度条沿本轮顺序前后浏览，同一轮每张图片只出现一次；归档和已删除的图片不参与。退出后回到主页，原有图册和排列保持不变。
-
-图片名称旁的 ⓘ 在鼠标停留于图标时显示摘要，移开或点击即收起；点击打开完整详情，图片名称与时间紧邻显示，没有标题分界线。全屏浏览时，详情框在图片右侧平滑浮现，略窄于窗口的三分之一，与图片等高、上下对齐；图片和详情框整体居中，左右外边距相等，底部操作栏保持完整。左右分屏时，点击详情会展开为在画册区域内展开的三栏：左侧为更小的瀑布流，中间为图片，右侧为半透明详情。三栏等高、上下对齐，左右外边距相等，左栏没有独立边框；底部操作栏仍然横贯画册区域，三栏悬浮其上。展开与收起走同一套过渡，整块界面一起移动，不会闪回看板。切换图片时三栏的宽度与位置都保持不变，只有中间图片自适应放到最大。左栏可滚动、选图。关闭详情或按 Esc 回到原来的左右分屏。手机全屏下详情加宽以便阅读，底栏仍可操作。生成图片的 Prompt 和原始想法默认展开，使用相同的文本框样式并均可复制；还可查看生成参数，点击参考图追溯来源。图库原图显示导入时间、原始文件名和来源。切换图片时详情同步更新，Esc 先关闭详情，再返回上一层。
-
-悬停单张图片时，右上角出现浅色展开按钮。鼠标移到按钮上，原图在缩略图旁的最大可用空间展开，不覆盖来源图片，也不超出窗口；移开、滚动、切换窗口或按 Esc 即收起。预览不改变当前选图，点击仍进入可下载与切换的完整大图界面。
-
-触发图册预览后，封面保持原位，其余图片在窗口周围错落展开；空间不足时以省略号表示剩余内容。迭代封面在旁边预览真实关系框图。移开指针即恢复，点击封面进入完整集合。
-
-## 收藏原图到图库
-
-在使用项目 skill 的外部 Agent 聊天中指定图片，例如「把桌面的海边照片放进图库」或「收藏这个网页里的第二张图」。Agent 可以读取指定的本地文件、下载图片直链，或通过浏览器取得图片后导入。来源不清楚时先定位具体图片，不会自动导入整个桌面。
+浏览器自带绘图 Agent。要让 **Codex 或 Claude Code** 在其他项目中操作同一个绘图室，在 The Drawer 项目目录再运行一次：
 
 ```sh
-node .agents/skills/thedrawer/scripts/drawer.mjs import data/drafts/collected-images.json
+npm run skills:install
 ```
 
-导入文件可以是一张图的 `{"path":"~/Desktop/海边.jpg","name":"海边午后"}`，也可以是 `{"items":[{"path":"/absolute/photo.png"},{"url":"https://example.com/image.jpg","pageUrl":"https://example.com/photos"}]}`。Helper 会保存 UUID；中途失败后重跑同一文件可以续传。
+保持本地服务运行，打开一个新的 Agent 会话，试着说「使用 thedrawer 看看我在画册里选中了哪张图」或「把这三张本地照片收进一个画册」。Skill 还支持批量绘图、断点续跑和整理迭代关系。[完整操作手册](.agents/skills/thedrawer/SKILL.md)
 
-原图自动进入主看板的 **图库**，保留原始文件、正确朝向的缩略图和来源信息，不调用绘图 API，不创建虚假的提示词、模型或费用记录。支持 JPEG、PNG、WebP，单张最多 30 MB、4000 万像素。图库图片仍可下载、喜欢、收起、放进其他主题图册，或明确要求 AI 基于它生成新版本；原图保持不变。导入照片的原始文件包含其原有元数据。
+安装器为 `~/.agents/skills/thedrawer` 和 `~/.claude/skills/thedrawer` 创建指向本项目的目录链接。请保留项目目录。可以用 `npm run skills:install -- --codex-only` 仅安装通用入口，用 `npm run skills:install -- --remove` 移除本次安装的链接。在其他仓库单独启用可用 `npm run skills:install -- --project /path/to/project`，卸载时带上相同的 `--project` 参数。
 
-图库按导入记录收纳图片，不会鉴定网络图片是否由 AI 制作。它与“喜欢”独立，收藏进图库不会自动点亮爱心。原图保存在 `data/works/`；备份时复制整个 `data/`。详细约定见 [导入 Skill 参考](.agents/skills/thedrawer/references/imports.md)。
+## 数据与开发
 
-## 检查
-
-```sh
-npm test
-npm run build
-```
-
-测试覆盖请求参数、任务幂等、并发限制、作品持久化、回收站恢复、错误响应、图片验证、密钥隔离和服务重启后的任务恢复，以及 Agent 需求关联、图片修改、评审持久化和失败请求费用。
-
-已通过真实页面完成生成、生成中刷新恢复、作品库回填及回收站恢复。实测 `4:3` 返回 1152 × 864 图片，耗时 17.6 秒；上游内容审核拒绝也已识别并给出明确提示，不自动重试。
-
-Grok 图片接口的 `aspect_ratio` 和 `response_format` 使用 [xAI 官方图片生成文档](https://docs.x.ai/developers/model-capabilities/images/generation) 中的参数；实际调用经过本机 CliProxyAPI。
-
-## 许可
-
-项目代码采用 [MIT](LICENSE) 许可。Chiron GoRound TC 字体采用 [SIL Open Font License 1.1](public/fonts/OFL.txt)。
+- 默认服务监听 `127.0.0.1:8787`。对话、作品原图、缩略图、提示词和任务保存在 `data/`。请将备份作为私人文件保存，网页配置的密钥也在此目录。
+- 生成、改图和聊天会把对应请求发给你配置的服务商，参考图编辑会上传所选原图。费用按服务商账户结算。导入已有图片可直接使用 skill。[原图导入指南](.agents/skills/thedrawer/references/imports.md)
+- React + TypeScript + Vite 前端，原生 Node.js HTTP 后端，Sharp 处理图片。开发运行 `npm run dev`，测试运行 `npm test`。可用 `npm run build:demo` 生成独立静态站，详见[演示站部署](docs/demo.md)。
+- 代码采用 [MIT](LICENSE) 许可。界面使用 Chiron GoRound TC 的 WOFF2 子集，字体采用 [SIL Open Font License 1.1](public/fonts/OFL.txt)。

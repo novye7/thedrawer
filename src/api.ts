@@ -1,3 +1,5 @@
+import { publicDemo } from './build-mode';
+
 export type Work = {
   id: string; prompt: string | null; ratio: string; name: string; model: string | null;
   imageUrl: string; thumbnailUrl: string; width: number; height: number;
@@ -19,6 +21,7 @@ export type BatchRun = {batchId: string; status: 'running' | 'waiting' | 'comple
   knownCostUsd: number; unknownCostCount: number; error: string | null};
 export class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (publicDemo) return (await import('./demo/session')).demoRequest(path, options) as T;
   const response = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...options.headers }, signal: AbortSignal.timeout(15000) });
   let body;
   try { body = await response.json(); } catch { throw new Error('本地应用服务未响应，请确认应用已启动。'); }

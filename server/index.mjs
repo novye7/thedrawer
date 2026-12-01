@@ -14,6 +14,7 @@ const app = await createApp({
   },
   apiKey: process.env.CLIPROXY_API_KEY || '',
   model: process.env.IMAGE_MODEL || 'grok-imagine-image-2.0',
+  imageFormat: process.env.IMAGE_API_FORMAT || 'xai',
   concurrency: Number(process.env.IMAGE_CONCURRENCY || 3),
   dataDir: process.env.DATA_DIR || './data',
   seed: true,

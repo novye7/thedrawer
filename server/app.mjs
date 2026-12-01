@@ -1,3 +1,5 @@
+import { providerSettings } from './provider-settings.mjs';
+import { imageRequest } from './image-request.mjs';
 import http from 'node:http';
 import { createDrawingAgent } from './drawing-agent.mjs';
 import { AgentError } from './agent-tools.mjs';
@@ -56,10 +58,15 @@ function pickUsage(usage) {
   if (!usage || typeof usage !== 'object') return null;
   return Object.fromEntries(['cost_in_usd_ticks','input_tokens','output_tokens','total_tokens'].filter(key => Number.isFinite(usage[key]) && usage[key] >= 0).map(key => [key,usage[key]]));
 }
-export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false, agent = {}, timeoutMs = 300000, concurrency = DEFAULT_CONCURRENCY, fetchImpl = fetch }) {
+export async function createApp({ baseUrl, apiKey, model, imageFormat = 'xai', dataDir, seed = false, agent = {}, timeoutMs = 300000, concurrency = DEFAULT_CONCURRENCY, fetchImpl = fetch }) {
   const storage = resolve(dataDir), worksDir = join(storage, 'works'), jobsDir = join(storage, 'jobs'), briefsDir = join(storage, 'briefs'), draftsDir = join(storage, 'drafts');
   await mkdir(worksDir, { recursive: true, mode: 0o700 }); await mkdir(jobsDir, { recursive: true, mode: 0o700 });
   await mkdir(briefsDir, { recursive: true, mode: 0o700 }); await mkdir(draftsDir, { recursive: true, mode: 0o700 });
+  const providers = await providerSettings(storage, {
+    chat: { baseUrl: agent.baseUrl || baseUrl, model: agent.model || '', apiKey: agent.apiKey || '', vision: Boolean(agent.vision) },
+    image: { baseUrl, apiKey, model, format: imageFormat },
+  }, atomicJson);
+  const chatConfig = () => ({ ...providers.current('chat'), braveKey: agent.braveKey });
   // Batches submitted from the browser: in-memory lifecycle, durable run.json on disk.
   const batches = new Map();
   const works = new Map(), jobs = new Map(), briefs = new Map();
@@ -114,7 +121,7 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
     if (!['jpeg', 'png', 'webp'].includes(info.format) || !info.width || !info.height) throw new AppError('绘图服务返回了不支持的图片格式。', 502);
     const format = info.format === 'jpeg' ? 'jpg' : info.format;
     const directory = join(worksDir, job.id); await mkdir(directory, { recursive: true, mode: 0o700 });
-    const work = { id: job.id, prompt: job.prompt, ratio: job.ratio, name: job.name || job.prompt.replace(/[\n\r]/g, ' ').slice(0, 24), model,
+    const work = { id: job.id, prompt: job.prompt, ratio: job.ratio, name: job.name || job.prompt.replace(/[\n\r]/g, ' ').slice(0, 24), model: job.model || model,
       createdAt: job.createdAt, elapsedSeconds: Math.round((Date.now() - Date.parse(job.createdAt)) / 100) / 10,
       width: info.width, height: info.height, format, imageUrl: `/api/works/${job.id}/image`, thumbnailUrl: `/api/works/${job.id}/thumbnail`, revisedPrompt, trashedAt: null,
       mode: job.mode || 'generate', sourceId: job.sourceId || null, briefId: job.briefId || null, intent: job.intent || null, actor: job.actor || 'user', reviewStatus: 'unreviewed', reviewNote: '', usage: job.usage || null,
@@ -135,16 +142,18 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
     } catch (error) { console.error(`Welcome image import skipped: ${error.code || 'invalid image'}`); }
   }
 
-  async function generate(job) {
+  async function generate(job, provider) {
     try {
-      const payload = { model, prompt: job.prompt, n: 1, aspect_ratio: job.ratio, response_format: 'b64_json' };
+      let reference;
       if (job.mode === 'edit') {
         const source = works.get(job.sourceId);
-        const raw = await readFile(join(worksDir, source.id, `image.${source.format}`));
-        payload.image = { type: 'image_url', url: `data:image/${source.format === 'jpg' ? 'jpeg' : source.format};base64,${raw.toString('base64')}` };
+        const bytes = await readFile(join(worksDir, source.id, `image.${source.format}`));
+        reference = { bytes, extension: source.format, mime: 'image/' + (source.format === 'jpg' ? 'jpeg' : source.format) };
       }
-      const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/images/${job.mode === 'edit' ? 'edits' : 'generations'}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify(payload), signal: AbortSignal.timeout(timeoutMs) });
+      const route = job.mode === 'edit' ? 'edits' : 'generations';
+      const response = await fetchImpl(provider.baseUrl.replace(/\/$/, '') + '/images/' + route, {
+        method: 'POST', ...imageRequest(provider, job, reference), redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+      });
       if (!response.ok) {
         let detail = '';
         try { detail = (await limitedRead(response, 8192)).toString(); } catch { /* Fall back to a status-based message. */ }
@@ -188,7 +197,7 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
 
   // Browser batches drive the public API through this in-process client, the same path an agent takes.
   const internalClient = (path, body, method) => createClient(`http://127.0.0.1:${server.address().port}`)(path, body, method);
-  const studio = await createDrawingAgent({ storage, config: agent, works, jobs, atomicJson, fetchImpl, submitJob: body => internalClient('/api/jobs', body) });
+  const studio = await createDrawingAgent({ storage, getConfig: chatConfig, works, jobs, atomicJson, fetchImpl, submitJob: body => internalClient('/api/jobs', body) });
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
@@ -199,8 +208,16 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
         if (origin.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(origin.hostname) || ![String(server.address()?.port), '5174'].includes(origin.port)) throw new AppError('访问来源不受支持。', 403);
       }
       const url = new URL(req.url, `http://${host}`);
+      const imageProvider = providers.current('image');
+      const { model, apiKey } = imageProvider;
+      if (url.pathname === '/api/settings' && req.method === 'GET') return send(res, 200, providers.publicView());
+      if (url.pathname === '/api/settings' && req.method === 'PUT') {
+        if (!req.headers['content-type']?.startsWith('application/json')) throw new AppError('请使用 JSON 请求。', 415);
+        try { return send(res, 200, await providers.update(await readBody(req))); }
+        catch (error) { if (error.status === 400) throw new AppError(error.message, 400); throw error; }
+      }
       if (req.method === 'GET' && url.pathname === '/api/agent') return send(res, 200, {
-        model: agent.model || null, imageModel: model, imageConfigured: Boolean(apiKey),
+        model: chatConfig().model || null, imageModel: model, imageConfigured: Boolean(apiKey),
         search: agent.braveKey ? 'Brave Search' : 'Wikipedia', conversations: studio.list(),
       });
       const conversation = url.pathname.match(/^\/api\/agent\/conversations\/([a-f0-9-]+)(\/turns)?$/);
@@ -319,7 +336,7 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
         const previous = jobs.get(body.id);
         if (previous) { if (previous.prompt !== body.prompt.trim() || previous.ratio !== body.ratio || (previous.mode || 'generate') !== mode || (previous.sourceId || null) !== (body.sourceId || null) || (previous.briefId || null) !== (body.briefId || null)) throw new AppError('任务编号已用于其他描述。', 409); return send(res, 200, previous); }
         if(works.has(body.id)||importer.pending.has(body.id))throw new AppError('此编号已用于图片，请使用新 UUID。',409);
-        if (!apiKey) throw new AppError('尚未配置绘图服务，请在本地 .env 填写 API key。', 503);
+        if (!apiKey) throw new AppError('请先在「服务配置」填写绘图服务的密钥。', 503);
         if (linkedBrief && ['running','completed'].includes(linkedBrief.status)) throw new AppError('这个需求已经在处理或已完成。',409);
         if (activeJobs.size >= concurrency) throw new AppError(`已有 ${concurrency} 张图片正在生成，请等待完成。`, 409);
         const job = { mode, sourceId: mode === 'edit' ? body.sourceId : null, briefId: body.briefId || null, actor: body.actor || 'user', name: body.name || undefined, intent: body.intent || linkedBrief?.intent || null, id: body.id, prompt: body.prompt.trim(), ratio: body.ratio, model, status: 'running', createdAt: new Date().toISOString() };
@@ -329,7 +346,7 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
           const next = {...linkedBrief, status:'running', jobId:job.id, updatedAt:new Date().toISOString()};
           try { await atomicJson(join(briefsDir, next.id + '.json'),next); briefs.set(next.id,next); } catch { activeJobs.delete(job.id); job.status = 'failed'; job.error = '需求记录保存失败，请重试。'; await atomicJson(join(jobsDir, job.id + '.json'),job); jobs.set(job.id,job); throw new AppError(job.error); }
         }
-        jobs.set(job.id, job); send(res, 202, job); void generate(job); return;
+        jobs.set(job.id, job); send(res, 202, job); void generate(job, imageProvider); return;
       }
       const workRoute = url.pathname.match(/^\/api\/works\/([a-f0-9-]+)\/(image|thumbnail|trash|restore)$/);
       if (workRoute) {
@@ -352,7 +369,7 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
       if (!path.startsWith(dist + '/') && path !== dist) throw new AppError('文件不存在。', 404);
       try { if (!(await stat(path)).isFile()) path = join(dist, 'index.html'); } catch { if (extname(path)) throw new AppError('文件不存在。', 404); path = join(dist, 'index.html'); }
       let raw; try { raw = await readFile(path); } catch { throw new AppError('请先运行 npm run build，或使用 npm run dev。', 503); }
-      const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' };
+      const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.webp': 'image/webp' };
       res.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream', 'Cache-Control': extname(path) === '.html' ? 'no-store' : 'public, max-age=3600' }); res.end(raw);
     } catch (error) { const known=error instanceof AppError||error instanceof ImportError||error instanceof AgentError;if (!res.headersSent) send(res, known ? error.status : 500, { error: known ? error.message : '本地服务遇到问题，请稍后重试。' }); else res.end(); }
   });

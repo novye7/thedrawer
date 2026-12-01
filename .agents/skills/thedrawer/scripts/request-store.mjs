@@ -31,10 +31,10 @@ export async function archiveRequest(body,storage=resolve('data')){
   }
   return archive;
 }
-export async function prepareRequest(inputPath,mode){
+export async function prepareRequest(inputPath,mode,storage){
   if(!inputPath)throw new Error('Provide a request JSON file.');
   const source=resolve(inputPath),input=JSON.parse(await readFile(source,'utf8'));
   const body=normalizeRequest(input,mode);
   if(!input.id)await writeFile(source,JSON.stringify(body,null,2)+'\n',{mode:0o600});
-  return {body,archive:await archiveRequest(body)};
+  return {body,archive:await archiveRequest(body,storage)};
 }

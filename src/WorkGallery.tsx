@@ -1,3 +1,4 @@
+import { publicDemo } from './build-mode';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Archive, ArrowLeft, GitBranch, Heart, Images, Image, Maximize2, ImagePlus, PanelLeft, PanelLeftClose, RefreshCw } from 'lucide-react';
 import type {ReactNode} from 'react';
@@ -126,7 +127,7 @@ export default function WorkGallery({active,onUseReference,onViewChange}:{active
   const [composerOpen,setComposerOpen]=useState(false);
   const promptBrief=useRef<string|null>(null);
   // Prefetch the copy instruction so the click handler can write to the clipboard synchronously.
-  useEffect(()=>{let cancelled=false;api<{prompt:string}>('/api/prompt-brief').then(result=>{if(!cancelled)promptBrief.current=result.prompt;}).catch(()=>{});return()=>{cancelled=true;};},[]);
+  useEffect(()=>{if(publicDemo)return;let cancelled=false;api<{prompt:string}>('/api/prompt-brief').then(result=>{if(!cancelled)promptBrief.current=result.prompt;}).catch(()=>{});return()=>{cancelled=true;};},[]);
   const [previewId,setPreviewId]=useState<string|null>(null);
   const [previewPosition,setPreviewPosition]=useState<ReturnType<typeof previewLayout>>(null);
   const [collectionPeek,setCollectionPeek]=useState<{id:string;cover:Rect}|null>(null);

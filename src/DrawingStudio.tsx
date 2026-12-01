@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Expand, Globe2, History, ImagePlus, Images, Layers2, LoaderCircle, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Scan, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUp, ArrowUpRight, Check, CircleAlert, Expand, Globe2, History, ImagePlus, Images, Layers2, LoaderCircle, MessageSquare, PanelRightClose, PanelRightOpen, Plus, Scan, SlidersHorizontal, X } from 'lucide-react';
 import { api, ApiError, type Work } from './api';
+import { publicDemo, projectUrl } from './build-mode';
+import { ProviderSettings } from './ProviderSettings';
 import { ThemeButton } from './Theme';
 import { baseView, readDrawerView, toDrawerState } from './view-history';
 import { mobilePanelAt, surfaceAt, type MobilePanel, type Surface } from './workspace-location';
@@ -26,17 +28,17 @@ const currentSurface = () => surfaceAt(location.pathname);
 const compactQuery = '(max-width: 740px)';
 type Panel = 'history' | 'references' | 'settings' | 'zoom' | null;
 
-function TurnView({ turn, last, busy, select, answer }: { turn: Turn; last: boolean; busy: boolean; select: (image: StudioImage) => void; answer: (text: string) => void }) {
+function TurnView({ turn, reference, last, busy, select, answer }: { turn: Turn; reference?: StudioImage; last: boolean; busy: boolean; select: (image: StudioImage) => void; answer: (text: string) => void }) {
   return <article className="studio-turn">
-    <div className="studio-user">{turn.referenceId && <img src={'/api/works/' + turn.referenceId + '/thumbnail'} alt="本轮参考图"/>}{turn.text}</div>
+    <div className="studio-user">{turn.referenceId && <img src={reference?.thumbnailUrl || '/api/works/' + turn.referenceId + '/thumbnail'} alt="本轮参考图"/>}{turn.text}</div>
     <div className="studio-answer"><Logo size={21}/><div>
       {turn.reply && <p>{turn.reply}</p>}
       {isWorking(turn) && <span className="studio-progress" role="status"><LoaderCircle size={14} className="spin"/>{turn.phase === 'drawing' ? '正在绘图…' : turn.phase === 'searching' ? '正在查找参考…' : '正在思考…'}</span>}
       {turn.searchError && <small>{turn.searchError}</small>}
       {turn.sources.length > 0 && <details className="studio-sources"><summary><Globe2 size={13}/>参考来源 · {turn.sources.length}</summary>
         {turn.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title}<ArrowUpRight size={12}/></a>)}</details>}
-      {turn.choices && last && <div className="studio-choices">{turn.choices.map(choice => <button key={choice} disabled={busy} onClick={() => answer(choice)}>{choice}</button>)}</div>}
       {turn.work && <button className="studio-result" onClick={() => select(turn.work!)}><img src={turn.work.thumbnailUrl} alt=""/><span>{turn.work.name}<small>{turn.work.width} × {turn.work.height}</small></span><ArrowUpRight size={15}/></button>}
+      {turn.choices && last && <div className="studio-choices">{turn.choices.map(choice => <button key={choice} disabled={busy} onClick={() => answer(choice)}>{choice}</button>)}</div>}
       {turn.error && <p role="alert" className="studio-error"><CircleAlert size={15}/>{turn.error}</p>}
     </div></div>
   </article>;
@@ -113,8 +115,9 @@ export function DrawingStudio() {
       if (current) { setThread(data); updateUrl(id, validId(new URLSearchParams(location.search).get('ref'))); }
     }).catch(e => {
       if (!current) return;
-      setError(problem(e));
-      if (e instanceof ApiError && e.status === 404) updateUrl(null);
+      if (e instanceof ApiError && e.status === 404) {
+        updateUrl(null); if (!publicDemo) setError(problem(e));
+      } else setError(problem(e));
     }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [id]);
@@ -222,42 +225,17 @@ export function DrawingStudio() {
     <button type="button" className="studio-icon" aria-label={label} title={label} onClick={click} disabled={disabled}>{icon}</button>;
   return <main className="studio" data-panel={mobile} data-chat-open={chatOpen}>
     <header className="studio-header">
-      <div className="studio-brand"><Logo size={38}/><strong>The Drawer</strong></div>
+      <div className="studio-brand"><Logo size={38}/><strong>The Drawer</strong>{publicDemo && <span className="demo-mark">Demo</span>}</div>
       <nav className="studio-navigation" aria-label="工作区">
         <button className="mobile-chat-tab" aria-pressed={mobile === 'chat'} onClick={openChat}><MessageSquare size={15}/>对话</button>
         <button aria-pressed={surface === 'canvas' && (!compact || mobile === 'visual')} onClick={() => chooseSurface('canvas')}><Scan size={15}/>画布</button>
         <button aria-pressed={surface === 'gallery' && (!compact || mobile === 'visual')} onClick={() => chooseSurface('gallery')}><Images size={15}/>画册</button>
       </nav>
       <div className="studio-tools"><button className="studio-chat-toggle" aria-controls="studio-chat" aria-expanded={chatOpen} onClick={() => chatOpen ? setChatOpen(false) : openChat()}>
-        {chatOpen ? <PanelLeftClose size={16}/> : <PanelLeftOpen size={16}/>}<span>{chatOpen ? '收起对话' : '展开对话'}</span>
-      </button>{button('服务配置', <SlidersHorizontal size={17}/>, () => void openPanel('settings'))}<ThemeButton/></div>
+        {chatOpen ? <PanelRightClose size={16}/> : <PanelRightOpen size={16}/>}<span>{chatOpen ? '收起对话' : '展开对话'}</span>
+      </button>{publicDemo ? <a className="demo-install" href={projectUrl + '#本地使用'} target="_blank" rel="noreferrer">本地使用<ArrowUpRight size={14}/></a> : button('服务配置', <SlidersHorizontal size={17}/>, () => void openPanel('settings'))}<ThemeButton/></div>
     </header>
     <div className="studio-workspace">
-      <section id="studio-chat" className="studio-chat" aria-label="创作对话" inert={!chatVisible}>
-        <header className="studio-section-heading"><h1>{thread?.title || '创作对话'}</h1><div>
-          {button('历史对话', <History size={17}/>, () => void openPanel('history'))}
-          {button('新对话', <Plus size={18}/>, () => switchChat(), !turns.length && !draft && !reference && !error)}
-        </div></header>
-        <div className="studio-log" ref={log} onScroll={e => { const el = e.currentTarget; stayAtBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 70; }} role="log" aria-label="对话记录" aria-live="polite">
-          {!turns.length && !loading && <div className="studio-empty"><Logo size={44}/><h2>想画点什么？</h2>
-            <div className="studio-starters">{starters.map(text => <button key={text} onClick={() => { setDraft(text); input.current?.focus(); }}>{text}<ArrowUpRight size={13}/></button>)}</div>
-          </div>}
-          {turns.map((turn, i) => <TurnView key={turn.id} turn={turn} last={i === turns.length - 1} busy={busy} answer={text => void submit(text)} select={work => { setPreview(work); chooseSurface('canvas'); }}/>)}
-        </div>
-        <div className="studio-compose-area">
-          {error && <p className="studio-error" role="alert">{error}</p>}
-          {status && !status.model && <button className="studio-config-notice" onClick={() => void openPanel('settings')}>配置对话模型以开始创作 <ArrowUpRight size={13}/></button>}
-          <form className="studio-compose" onSubmit={e => { e.preventDefault(); void submit(draft); }}>
-            {reference && <div className="studio-attached">{attached && <img src={attached.thumbnailUrl} alt=""/>}<span>{attached?.name || '参考图'}</span>{button('移除参考图', <X size={13}/>, removeReference)}</div>}
-            <textarea aria-label="创作想法" placeholder={last?.phase === 'question' ? '回答 Agent，或补充想法…' : turns.length ? '继续聊，或告诉我怎么改…' : '描述你想画的画面…'} value={draft} ref={input}
-              maxLength={4000} rows={2} onChange={e => setDraft(e.target.value)} onKeyDown={e => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) { e.preventDefault(); void submit(draft); }
-              }}/>
-            <div className="studio-compose-tools"><button type="button" className="studio-attach" onClick={() => void openPanel('references')}><ImagePlus size={16}/>参考图</button>
-              <button className="studio-send" type="submit" disabled={busy || !status?.model || !draft.trim()} aria-label="发送" title="发送">{busy && !loading ? <LoaderCircle className="spin" size={17}/> : <ArrowUp size={19}/>}</button></div>
-          </form>
-        </div>
-      </section>
       <div className="studio-visual">
       <section className="studio-canvas" aria-label="画布" hidden={surface !== 'canvas'}>
         <header className="studio-section-heading"><h2><Scan size={16}/>画布</h2>{canvas && button('放大作品', <Expand size={16}/>, () => setPanel('zoom'))}</header>
@@ -274,12 +252,41 @@ export function DrawingStudio() {
         <WorkGallery onViewChange={view => { galleryView.current = view; }} active={surface === 'gallery' && (!compact || mobile === 'visual')} onUseReference={useReference}/>
       </section>}
       </div>
+      <section id="studio-chat" className="studio-chat" aria-label="创作对话" inert={!chatVisible}>
+        <header className="studio-section-heading"><h1>{thread?.title || '创作对话'}</h1><div>
+          {button('历史对话', <History size={17}/>, () => void openPanel('history'))}
+          {button('新对话', <Plus size={18}/>, () => switchChat(), !turns.length && !draft && !reference && !error)}
+        </div></header>
+        <div className="studio-log" ref={log} onScroll={e => { const el = e.currentTarget; stayAtBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 70; }} role="log" aria-label="对话记录" aria-live="polite">
+          {!turns.length && !loading && <div className="studio-empty"><Logo size={44}/><h2>{publicDemo ? '一起做张蓝晒。' : '想画点什么？'}</h2>
+            <div className="studio-starters">{(publicDemo ? ['试画一枝蕨叶', '看看蓝晒的参考资料'] : starters).map(text => <button key={text} onClick={() => { if (publicDemo) void submit(text); else { setDraft(text); input.current?.focus(); } }}>{text}<ArrowUpRight size={13}/></button>)}</div>
+          </div>}
+          {turns.map((turn, i) => <TurnView key={turn.id} turn={turn} reference={available.find(w => w.id === turn.referenceId)} last={i === turns.length - 1} busy={busy} answer={text => void submit(text)} select={work => { setPreview(work); chooseSurface('canvas'); }}/>)}
+        </div>
+        <div className="studio-compose-area">
+          {error && <p className="studio-error" role="alert">{error}</p>}
+          {status && !status.model && <button className="studio-config-notice" onClick={() => void openPanel('settings')}>配置对话模型以开始创作 <ArrowUpRight size={13}/></button>}
+          {publicDemo ? <div className="demo-dock">
+            {attached && <div className="studio-attached"><img src={attached.thumbnailUrl} alt=""/><span>{attached.name}</span>{button('移除参考图', <X size={13}/>, removeReference)}</div>}
+            {attached && <button className="demo-next" disabled={busy} onClick={() => void submit(attached.width > attached.height ? '做成竖幅海报' : '改成横幅，左侧留白')}>以此图试另一种构图 <ArrowUpRight size={14}/></button>}
+            <p>互动演示使用预置作品，选择保存在当前标签页。</p>
+          </div> : <form className="studio-compose" onSubmit={e => { e.preventDefault(); void submit(draft); }}>
+            {reference && <div className="studio-attached">{attached && <img src={attached.thumbnailUrl} alt=""/>}<span>{attached?.name || '参考图'}</span>{button('移除参考图', <X size={13}/>, removeReference)}</div>}
+            <textarea aria-label="创作想法" placeholder={last?.phase === 'question' ? '回答 Agent，或补充想法…' : turns.length ? '继续聊，或告诉我怎么改…' : '描述你想画的画面…'} value={draft} ref={input}
+              maxLength={4000} rows={2} onChange={e => setDraft(e.target.value)} onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) { e.preventDefault(); void submit(draft); }
+              }}/>
+            <div className="studio-compose-tools"><button type="button" className="studio-attach" onClick={() => void openPanel('references')}><ImagePlus size={16}/>参考图</button>
+              <button className="studio-send" type="submit" disabled={busy || !status?.model || !draft.trim()} aria-label="发送" title="发送">{busy && !loading ? <LoaderCircle className="spin" size={17}/> : <ArrowUp size={19}/>}</button></div>
+          </form>}
+        </div>
+      </section>
     </div>
     {panel && <StudioDialog title={{ history: '历史对话', references: '选择参考图', settings: '服务配置', zoom: canvas?.name || '画布' }[panel]} large={panel === 'zoom'} close={() => setPanel(null)}>
       {panel === 'zoom' && canvas && <img className="studio-full-image" src={canvas.imageUrl} alt={canvas.name}/>}
       {panel === 'history' && <div className="studio-history">{!status?.conversations.length && <p>还没有保存的对话。</p>}{status?.conversations.map(c => <button key={c.id} onClick={() => c.id === id ? setPanel(null) : switchChat(c.id)}><MessageSquare size={15}/><span>{c.title}</span><small>{date(c.updatedAt)}</small></button>)}</div>}
       {panel === 'references' && <div className="studio-picker">{!available.length && <p>作品看板中暂无图片。</p>}{available.map(w => <button key={w.id} aria-pressed={reference === w.id} title={w.name} onClick={() => useReference(w)}><img src={w.thumbnailUrl} alt="" loading="lazy"/><span>{w.name}</span>{reference === w.id && <Check size={14}/>}</button>)}</div>}
-      {panel === 'settings' && <><dl className="studio-settings"><dt>对话模型</dt><dd>{status?.model || '待配置'}</dd><dt>绘图模型</dt><dd>{status?.imageConfigured ? status.imageModel : '待配置'}</dd><dt>联网检索</dt><dd>{status?.search || '—'}</dd></dl><p className="studio-config-help"><BookOpen size={15}/>在服务端 .env 中修改配置后重启生效。</p></>}
+      {panel === 'settings' && <ProviderSettings onSave={async () => { setStatus(await api<StudioStatus>('/api/agent')); setPanel(null); }}/>}
     </StudioDialog>}
   </main>;
 }

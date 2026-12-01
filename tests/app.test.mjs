@@ -164,3 +164,46 @@ test('failed agent requests retain usage and leave the brief needing attention',
   await request(app.url,'/api/jobs',{id,prompt:'A study.',ratio:'1:1',actor:'agent',briefId:brief.id});const job=await waitJob(app.url,id);
   assert.equal(job.status,'failed');assert.equal(job.usage.cost_in_usd_ticks,400000000);assert.equal((await request(app.url,'/api/board')).body.briefs[0].status,'attention');
 });
+
+test('provider settings survive restart, redact secrets and do not carry a key to a new endpoint', async t => {
+  const app = await setup(t);
+  const put = (input, headers = {}) => fetch(app.url + '/api/settings', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(input),
+  });
+  const initial = (await request(app.url, '/api/settings')).body;
+  assert.equal(initial.image.hasKey, true);
+  assert.ok(!JSON.stringify(initial).includes('private-test-key'));
+  const settings = {
+    chat: { baseUrl: 'https://chat.example/v1', model: 'chat-demo', apiKey: 'chat-test', vision: true },
+    image: { baseUrl: 'https://images.example/v1', model: 'image-demo', format: 'openai', apiKey: 'image-test' },
+  };
+  assert.equal((await put(settings, { Origin: 'https://outside.example' })).status, 403);
+  assert.equal((await put(settings, { 'Content-Type': 'text/plain' })).status, 415);
+  const saved = await (await put(settings)).json();
+  assert.ok(saved.chat.hasKey && saved.image.hasKey);
+  assert.ok(!JSON.stringify(saved).includes('-test'));
+  assert.equal((await request(app.url, '/api/agent')).body.model, 'chat-demo');
+  const restarted = await setup(t, {}, app.dir);
+  assert.deepEqual((await request(restarted.url, '/api/settings')).body, saved);
+  assert.equal((await put({ ...saved, image: { ...saved.image, baseUrl: 'http://remote.example' } })).status, 400);
+  const changed = await (await put({ ...saved, image: { ...saved.image, baseUrl: 'https://other.example/v1' } })).json();
+  assert.equal(changed.image.hasKey, false);
+  assert.equal(changed.chat.hasKey, true);
+});
+
+test('GPT Image sends JSON for generation and the original file in multipart edits', async t => {
+  const calls = [];
+  const app = await setup(t, { imageFormat: 'openai', fetchImpl: async (url, init) => {
+    calls.push({url, ...init});
+    return Response.json({data: [{b64_json: fixture.toString('base64')}]});
+  } });
+  const id = randomUUID(), edit = randomUUID();
+  await request(app.url, '/api/jobs', {id, prompt:'A fern', ratio:'3:4'});
+  assert.equal((await waitJob(app.url, id)).status, 'succeeded');
+  assert.deepEqual(JSON.parse(calls[0].body), {model:'grok-imagine-image-2.0', prompt:'A fern', n:1, size:'1024x1536'});
+  await request(app.url, '/api/jobs', {id:edit, sourceId:id, mode:'edit', prompt:'Wider', ratio:'4:3'});
+  assert.equal((await waitJob(app.url, edit)).status, 'succeeded');
+  assert.ok(calls[1].url.endsWith('/images/edits'));
+  assert.equal(calls[1].body.get('size'), '1536x1024');
+  assert.deepEqual(Buffer.from(await calls[1].body.get('image').arrayBuffer()), fixture);
+});

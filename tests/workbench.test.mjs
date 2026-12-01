@@ -61,9 +61,9 @@ test('connection errors are not treated as absence; historical import never subm
 }));
 test('CLI prepare produces one parseable JSON value and archives without a backend',async()=>isolated(async dir=>{
   await writeFile('request.json',JSON.stringify({prompt:'A cat.',ratio:'1:1'}));
-  const {stdout}=await promisify(execFile)(process.execPath,[cli,'prepare','request.json'],{cwd:dir});const output=JSON.parse(stdout);
+  const {stdout}=await promisify(execFile)(process.execPath,[cli,'prepare','request.json'],{cwd:dir,env:{...process.env,DATA_DIR:join(dir,'data')}});const output=JSON.parse(stdout);
   assert.ok(output.jobId);assert.equal(JSON.parse(await readFile(output.requestPath)).id,output.jobId);
-  const second=JSON.parse((await promisify(execFile)(process.execPath,[cli,'prepare','request.json'],{cwd:dir})).stdout);assert.equal(second.jobId,output.jobId);
+  const second=JSON.parse((await promisify(execFile)(process.execPath,[cli,'prepare','request.json'],{cwd:dir,env:{...process.env,DATA_DIR:join(dir,'data')}})).stdout);assert.equal(second.jobId,output.jobId);
 }));
 test('running timeout resumes the same ID; a non-busy conflict stops without blind retries',async()=>isolated(async()=>{
   await writeFile('draft.json',JSON.stringify({...draft,requests:[draft.requests[0]]}));const prepared=await createBatch('draft.json');
