@@ -18,7 +18,8 @@ export async function createDrawingAgent({ storage, config, works, jobs, submitJ
   const unreadable = new Set();
   const save = async thread => {
     await atomicJson(join(dir, thread.id + '.json'), thread);
-    threads.set(thread.id, thread);
+    // Publish a committed snapshot. The running turn keeps mutating its own copy.
+    threads.set(thread.id, structuredClone(thread));
   };
   for (const file of await readdir(dir)) {
     if (!uuid.test(file.replace(/\.json$/, '')) || !file.endsWith('.json')) continue;
@@ -40,6 +41,7 @@ export async function createDrawingAgent({ storage, config, works, jobs, submitJ
   }
   const visible = id => works.has(id) && !works.get(id).trashedAt;
   function view(turn) {
+    if (turn.phase === 'drawing') return turn;
     const job = jobs.get(turn.jobId);
     if (job?.status === 'failed') return { ...turn, phase: 'error', error: job.error };
     if (job?.status === 'running') return { ...turn, phase: 'drawing' };
@@ -153,8 +155,12 @@ export async function createDrawingAgent({ storage, config, works, jobs, submitJ
       void run(thread).catch(async error => {
         Object.assign(thread.turns.at(-1), { phase: 'error', error: error instanceof AgentError ? error.message : '本轮创作失败，请检查服务连接和本地存储。' });
         await save(thread);
-      }).catch(() => console.error('Could not persist agent turn')).finally(() => busy.delete(id));
-      return snapshot(thread);
+      }).catch(() => {
+        thread.turns.at(-1).error = '本轮状态未能保存，请检查磁盘并在作品看板核对结果。';
+        threads.set(id, structuredClone(thread));
+        console.error('Could not persist agent turn');
+      }).finally(() => busy.delete(id));
+      return snapshot(threads.get(id));
     },
   };
 }

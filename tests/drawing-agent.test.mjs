@@ -145,3 +145,27 @@ test('Brave search returns usable links and keeps its key on the configured sear
   } });
   assert.equal(sources.length, 1); assert.equal(sources[0].title, 'Works');
 });
+
+test('a failed turn becomes visible only after the error is saved and the conversation can continue', async t => {
+  const { createDrawingAgent } = await import('../server/drawing-agent.mjs');
+  const storage = await mkdtemp(join(tmpdir(), 'drawer-publish-'));
+  t.after(() => rm(storage, { recursive: true, force: true }));
+  let saving, release;
+  const started = new Promise(resolve => { saving = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const studio = await createDrawingAgent({
+    storage, config: { model: 'test', baseUrl: 'http://test.invalid' }, works: new Map(), jobs: new Map(),
+    fetchImpl: async () => new Response('', { status: 401 }),
+    atomicJson: async (_path, thread) => {
+      if (thread.turns.at(-1).phase === 'error') { saving(); await gate; }
+    },
+  });
+  const id = randomUUID();
+  await studio.accept(id, { id: randomUUID(), text: '准备一张画' });
+  await started;
+  try { assert.equal(studio.get(id).turns.at(-1).phase, 'thinking'); }
+  finally { release(); }
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(studio.get(id).turns.at(-1).phase, 'error');
+  assert.equal((await studio.accept(id, { id: randomUUID(), text: '继续' })).turns.length, 2);
+});
