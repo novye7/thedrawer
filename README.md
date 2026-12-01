@@ -1,18 +1,17 @@
-# The Drawer · 图片游乐园
+# The Drawer · 绘图室
 
-写下想法，通过本机 CliProxyAPI 调用 `grok-imagine-image-2.0`，把生成的作品留在自己的电脑上。
+在浏览器里和绘图 Agent 聊想法、查参考、生成图片，再基于某一张作品继续改。桌面对话和画布并排，手机可在对话与画布之间切换。作品和会话保存在本机。
 
-以图片为主的看板，灰白黑、直角矩形。轻量顶栏提供复制建图指令、按需粘贴生成和主题切换，页面没有常驻输入表单。前端使用 React、TypeScript、Vite 和原生 CSS；服务端使用 Node.js，并用 sharp 验证图片、读取实际尺寸和生成缩略图。
+## 在绘图室中创作
 
-桌面默认六列瀑布流，平板与手机自动减少列数。Agent 可以通过工作台调整展示：图册按主题或批次收纳图片，迭代展示真实原图与修改分支。点击图册进入其图片列表，点击图片进入全屏；全屏切换只遍历当前分组。布局配置保存到 `data/presentation.json`，刷新和重启后保留。
+1. 打开首页，描述想画的画面。可以先讨论方向，或直接请 Agent 出一张图。遇到影响画面的选择，Agent 会追问，可以点选或自由回答。
+2. 要核实视觉细节，可以请它联网查参考。检索到的来源可在该轮对话中展开。默认使用免密钥的 [Wikipedia 检索](https://www.mediawiki.org/wiki/API:Search)。配置 `BRAVE_SEARCH_API_KEY` 后使用 [Brave 全网检索](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started)。
+3. 生成结果出现在对话和画布中，可以放大、下载或继续改。点「参考图」可从已有作品里指定原图。也可以在作品看板的大图操作栏直接进入绘图室修改，原图和新版本分别保存。
+4. 「历史对话」可重新打开之前的创作。生成期间刷新、切换对话或关闭浏览器，后端会继续本轮任务。服务进程重启后，已落盘的作品和对话可恢复，中断的付费请求由用户决定是否再次发起。
 
-## 与 Agent 协作
+## 作品看板与外部 Agent
 
-架构是 **人 ↔ Agent ↔ 本地 backend ↔ Image API**，webUI 与 Agent 共享图片与生成记录。
-
-直接在 Agent 聊天中说想画什么。Agent 使用项目 skill `.agents/skills/thedrawer/SKILL.md` 撰写提示词、生成图片并查看真实结果；页面每两秒同步新图。没有后台常驻 Agent，也不需要先创建需求或完成评审。
-
-点击图片查看大图，使用方向键或箭头切换，Esc 关闭，底部下载原图。点击的图片会同步为 backend 的 `selectedWorkId`，然后可以在聊天里说「修改这张图」。修改会保存新版本并保留原图。提示词、版本来源和 API 用量保存在 backend，由 Agent 按需读取，页面只展示图片。旧需求和评审数据保留，不再显示为产品流程。
+`/board` 保留原有瀑布流、图册、迭代关系、全屏浏览、复制建图指令和批量提示词入口。看板使用方向键切图、Esc 返回、底栏下载原图。外部 Agent 仍可通过项目 skill 使用同一套作品与绘图任务接口，看板中选中的作品通过 `selectedWorkId` 同步给外部 Agent。
 
 Agent helper 使用本地应用端口，不接触绘图密钥：
 
@@ -43,6 +42,19 @@ npm install
 
 需要真实绘图时，在本地 `.env` 设置 `CLIPROXY_API_KEY`；已有配置无需重复填写。未配置密钥时仍可收藏和浏览原图。`IMAGE_MODEL` 指定绘图模型，`IMAGE_CONCURRENCY` 限制同时进行的生成数量（默认 3）；把 `CLIPROXY_BASE_URL` 指向其他 OpenAI 兼容的图片服务即可切换后端。
 
+对话服务调用支持 function calling 的 `/chat/completions`。本机网关默认使用 `grok-4.7`，图片服务使用 `grok-imagine-image-2.0`。图片生成与编辑沿用现有 Grok 接口参数。
+
+| 服务端变量 | 用途 |
+| --- | --- |
+| `AGENT_MODEL` | 对话模型 ID |
+| `AGENT_BASE_URL`、`AGENT_API_KEY` | 可单独配置对话服务。默认使用图片网关地址，同源时可共用网关密钥 |
+| `AGENT_VISION=1` | 将当前参考作品的缩略图发送给支持视觉的对话模型，便于修改和讨论 |
+| `CLIPROXY_BASE_URL`、`CLIPROXY_API_KEY`、`IMAGE_MODEL` | 图片服务的地址、密钥和模型 |
+| `BRAVE_SEARCH_API_KEY` | 可选的全网检索密钥 |
+
+配置示例见 [.env.example](.env.example)。修改后重启服务。网页右上角可查看当前模型与检索服务。服务端保存密钥，联网检索只向搜索服务发送查询词。
+会话保存在 `data/conversations/`。Agent 每轮最多提交一张图，并关联原有 `data/prompts/`、`data/jobs/` 与 `data/works/` 记录。模型按最近 24 轮对话延续上下文。
+
 开发时：
 
 ```sh
@@ -63,7 +75,7 @@ npm start
 ## 功能
 
 - 真实 prompt 生成；支持 1:1、4:3、3:4 画幅选择。
-- 服务端生成任务：页面刷新后可恢复进度；一次只处理一张，避免重复点击。
+- 服务端生成任务：页面刷新后可恢复进度；绘图室每轮生成一张，批量入口按并发上限运行。
 - 图片生成后立即保存原图、缩略图、prompt、模型、请求画幅、实际尺寸、耗时与时间。
 - 查看大图、下载原图、基于参考作品继续修改并保留版本来源。
 - 回收站与恢复，不永久删除图片。
@@ -90,7 +102,7 @@ npm start
 
 ## 收藏原图到图库
 
-直接在 Agent 聊天中指定图片，例如「把桌面的海边照片放进图库」或「收藏这个网页里的第二张图」。Agent 可以读取指定的本地文件、下载图片直链，或通过浏览器取得图片后导入。来源不清楚时先定位具体图片，不会自动导入整个桌面。
+在使用项目 skill 的外部 Agent 聊天中指定图片，例如「把桌面的海边照片放进图库」或「收藏这个网页里的第二张图」。Agent 可以读取指定的本地文件、下载图片直链，或通过浏览器取得图片后导入。来源不清楚时先定位具体图片，不会自动导入整个桌面。
 
 ```sh
 node .agents/skills/thedrawer/scripts/drawer.mjs import data/drafts/collected-images.json

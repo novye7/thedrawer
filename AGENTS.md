@@ -2,7 +2,7 @@
 
 ## Product & Architecture
 
-The Drawer combines AI drawing and a personal image library: human ↔ Agent ↔ shared backend ↔ CliProxyAPI (`8317`, drawing only). Creative input starts in Agent chat; the board adds exactly two creation entry points: copying instructions and an on-demand JSON composer. Browser batches reuse the Agent runner. Preserve the lightweight `BoardHeader` and centered masonry of images, albums and iteration covers. Avoid persistent forms and mandatory briefs/reviews.
+The Drawer combines an in-browser drawing Agent at `/`, a personal image board at `/board`, and an external Agent workbench. Studio conversations use server-side tool calling for clarification, reference searches and single-image creation/editing. Share the backend job, archive and work contracts between entry points. Preserve the lightweight board, on-demand JSON composer, and centered masonry. Keep the studio in the established grayscale visual style with concise labels.
 
 ## Project Structure
 

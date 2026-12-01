@@ -7,7 +7,7 @@ description: Use The Drawer workbench to generate and edit images, collect exist
 
 ## Purpose
 
-This is an image playground and personal image library. The human talks to an Agent; the Agent composes prompts or collects specified originals through the shared backend. The minimal board has a lightweight header, a copy-instruction button and an on-demand paste-to-generate composer. Browser batches reuse the maintained runner. Keep creative conversation in Agent chat; do not add persistent forms or mandatory briefs/reviews. The workbench is files and tools for Agents, not an always-running AI service.
+This is an image playground and personal image library. The human talks to an Agent; the Agent composes prompts or collects specified originals through the shared backend. The minimal board has a lightweight header, a copy-instruction button and an on-demand paste-to-generate composer. Browser batches reuse the maintained runner. Keep creative conversation in Agent chat; do not add persistent forms or mandatory briefs/reviews. The browser drawing studio at `/` uses the same backend job and work contracts. This external workbench also supports batch and library organization.
 
 Run commands from the repository root. Entry point:
 

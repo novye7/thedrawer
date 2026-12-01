@@ -39,7 +39,7 @@ End-to-end checks against a temp data dir + mock provider: health, built index s
 node .agents/skills/run-thedrawer/driver.mjs serve [--port 8799]
 ```
 
-Same stack, stays up for UI poking and screenshots. Prints the URL, fires one warm generation so the board isn't empty, and deletes the temp data on Ctrl-C/SIGTERM. Without `--port` it picks a free port (fixed ports on this machine are often taken — see Gotchas).
+Same stack, stays up for UI poking and screenshots. The studio at `/` uses a mock chat model that asks for a composition on the first message and draws on the next. The gallery lives at `/board`. Prints the URL, fires one warm generation so the board isn't empty, and deletes the temp data on Ctrl-C/SIGTERM. Without `--port` it picks a free port (fixed ports on this machine are often taken — see Gotchas).
 
 Screenshot the board with ego-browser (screenshots land wherever you point `path`):
 
@@ -47,7 +47,7 @@ Screenshot the board with ego-browser (screenshots land wherever you point `path
 ego-browser nodejs <<'EOF'
 const task = await taskSpace("thedrawer run-skill screenshot");
 const page = task.page("p1");
-await page.goto("http://127.0.0.1:8799");
+await page.goto("http://127.0.0.1:8799/board");
 await page.waitForSelector("img", { state: "visible", timeout: 10000 });
 await page.screenshot({ path: "/tmp/thedrawer-run-shots/board.png" });
 await task.finish({ keep: [] });

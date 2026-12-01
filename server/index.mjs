@@ -1,8 +1,17 @@
 import { createApp } from './app.mjs';
 try { process.loadEnvFile('.env'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const port = Number(process.env.PORT || 8787);
+const baseUrl = process.env.CLIPROXY_BASE_URL || 'http://127.0.0.1:8317/v1';
+const chatUrl = process.env.AGENT_BASE_URL || baseUrl;
 const app = await createApp({
-  baseUrl: process.env.CLIPROXY_BASE_URL || 'http://127.0.0.1:8317/v1',
+  baseUrl,
+  agent: {
+    baseUrl: chatUrl,
+    apiKey: process.env.AGENT_API_KEY || (new URL(chatUrl).origin === new URL(baseUrl).origin ? process.env.CLIPROXY_API_KEY : ''),
+    model: process.env.AGENT_MODEL || (process.env.CLIPROXY_API_KEY ? 'grok-4.7' : ''),
+    vision: process.env.AGENT_VISION === '1',
+    braveKey: process.env.BRAVE_SEARCH_API_KEY,
+  },
   apiKey: process.env.CLIPROXY_API_KEY || '',
   model: process.env.IMAGE_MODEL || 'grok-imagine-image-2.0',
   concurrency: Number(process.env.IMAGE_CONCURRENCY || 3),

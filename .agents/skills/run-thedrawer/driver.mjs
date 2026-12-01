@@ -90,6 +90,18 @@ if (command === 'real') {
     const chunks = []; for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks).toString();
     providerCalls.push({ url: req.url, auth: req.headers.authorization, body });
+    if (req.url.endsWith('/chat/completions')) {
+      const { messages } = JSON.parse(body);
+      const user = messages.filter(message => message.role === 'user');
+      const last = user.at(-1).content;
+      const sourceId = last.match(/Available reference: {"id":"([a-f0-9-]+)"/)?.[1];
+      const ask = user.length === 1 && !sourceId;
+      const args = ask ? { question: '选择一种测试构图。', choices: ['几何色块', '错位方框'] }
+        : { name: '构图试样', prompt: '测试构图', ratio: '4:3', ...(sourceId ? { sourceId } : {}) };
+      const tool = { id: randomUUID(), type: 'function', function: { name: ask ? 'ask_user' : 'draw_image', arguments: JSON.stringify(args) } };
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { tool_calls: [tool] } }] }));
+      return;
+    }
     const edited = req.url.endsWith('/edits');
     const payload = { data: [{ b64_json: (edited ? editFixture : generateFixture).toString('base64'), revised_prompt: `mock ${edited ? 'edit' : 'generation'}` }], usage: { cost_in_usd_ticks: 420000, input_tokens: 10, output_tokens: 20, total_tokens: 30 } };
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(payload));
@@ -109,6 +121,8 @@ if (command === 'real') {
   const log = [];
   const app = spawn(process.execPath, ['server/index.mjs'], { cwd: repoRoot, env: {
     ...process.env, DATA_DIR: dataDir, PORT: String(appPort), CLIPROXY_BASE_URL: providerUrl, CLIPROXY_API_KEY: 'smoke-test-key',
+    AGENT_BASE_URL: providerUrl, AGENT_API_KEY: 'smoke-test-key', AGENT_MODEL: 'studio-fixture', AGENT_VISION: '0',
+    BRAVE_SEARCH_API_KEY: '', IMAGE_MODEL: 'grok-imagine-image-2.0',
   } });
   app.stdout.on('data', chunk => log.push(chunk.toString()));
   app.stderr.on('data', chunk => log.push(chunk.toString()));

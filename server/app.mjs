@@ -1,4 +1,6 @@
 import http from 'node:http';
+import { createDrawingAgent } from './drawing-agent.mjs';
+import { AgentError } from './agent-tools.mjs';
 import { readFile, writeFile, rename, mkdir, readdir, stat } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -54,7 +56,7 @@ function pickUsage(usage) {
   if (!usage || typeof usage !== 'object') return null;
   return Object.fromEntries(['cost_in_usd_ticks','input_tokens','output_tokens','total_tokens'].filter(key => Number.isFinite(usage[key]) && usage[key] >= 0).map(key => [key,usage[key]]));
 }
-export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false, timeoutMs = 300000, concurrency = DEFAULT_CONCURRENCY, fetchImpl = fetch }) {
+export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false, agent = {}, timeoutMs = 300000, concurrency = DEFAULT_CONCURRENCY, fetchImpl = fetch }) {
   const storage = resolve(dataDir), worksDir = join(storage, 'works'), jobsDir = join(storage, 'jobs'), briefsDir = join(storage, 'briefs'), draftsDir = join(storage, 'drafts');
   await mkdir(worksDir, { recursive: true, mode: 0o700 }); await mkdir(jobsDir, { recursive: true, mode: 0o700 });
   await mkdir(briefsDir, { recursive: true, mode: 0o700 }); await mkdir(draftsDir, { recursive: true, mode: 0o700 });
@@ -186,6 +188,7 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
 
   // Browser batches drive the public API through this in-process client, the same path an agent takes.
   const internalClient = (path, body, method) => createClient(`http://127.0.0.1:${server.address().port}`)(path, body, method);
+  const studio = await createDrawingAgent({ storage, config: agent, works, jobs, atomicJson, fetchImpl, submitJob: body => internalClient('/api/jobs', body) });
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
@@ -196,6 +199,16 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
         if (origin.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(origin.hostname) || ![String(server.address()?.port), '5174'].includes(origin.port)) throw new AppError('访问来源不受支持。', 403);
       }
       const url = new URL(req.url, `http://${host}`);
+      if (req.method === 'GET' && url.pathname === '/api/agent') return send(res, 200, {
+        model: agent.model || null, imageModel: model, imageConfigured: Boolean(apiKey),
+        search: agent.braveKey ? 'Brave Search' : 'Wikipedia', conversations: studio.list(),
+      });
+      const conversation = url.pathname.match(/^\/api\/agent\/conversations\/([a-f0-9-]+)(\/turns)?$/);
+      if (conversation && req.method === 'GET' && !conversation[2]) return send(res, 200, studio.get(conversation[1]));
+      if (conversation && req.method === 'POST' && conversation[2]) {
+        if (!req.headers['content-type']?.startsWith('application/json')) throw new AppError('请使用 JSON 请求。', 415);
+        return send(res, 202, await studio.accept(conversation[1], await readBody(req)));
+      }
       const allWorks = [...works.values()].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
       const allJobs = [...jobs.values()].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
       const allBriefs = [...briefs.values()].sort((a,b) => b.createdAt.localeCompare(a.createdAt));
@@ -341,7 +354,7 @@ export async function createApp({ baseUrl, apiKey, model, dataDir, seed = false,
       let raw; try { raw = await readFile(path); } catch { throw new AppError('请先运行 npm run build，或使用 npm run dev。', 503); }
       const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' };
       res.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream', 'Cache-Control': extname(path) === '.html' ? 'no-store' : 'public, max-age=3600' }); res.end(raw);
-    } catch (error) { const known=error instanceof AppError||error instanceof ImportError;if (!res.headersSent) send(res, known ? error.status : 500, { error: known ? error.message : '本地服务遇到问题，请稍后重试。' }); else res.end(); }
+    } catch (error) { const known=error instanceof AppError||error instanceof ImportError||error instanceof AgentError;if (!res.headersSent) send(res, known ? error.status : 500, { error: known ? error.message : '本地服务遇到问题，请稍后重试。' }); else res.end(); }
   });
   return { server, works, jobs };
 }

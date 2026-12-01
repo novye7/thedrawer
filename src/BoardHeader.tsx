@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Logo } from './Logo';
 import {GeneratingStrip} from './GeneratingStrip';
 import {ThemeButton} from './Theme';
-import {ClipboardCopy,ClipboardPaste,Shuffle} from 'lucide-react';
+import {ClipboardCopy,ClipboardPaste,MessageSquare,Shuffle} from 'lucide-react';
 import type {Job} from './api';
 
 const GLYPHS = '○◆△□●◇▽☉⊕⊗※〄〆〇亠人八冂刀力匕又口土女宀广彳心戈户手日月木止水火爪片牙犬玉瓦甘生用田白皮皿目矢石示禾穴立竹米糸网羊羽老耳肉臣自舌舟色虫血行衣角言谷貝走足身車辛酉里金長門阜雨青非面革音頁風飛食馬骨高鬼魚鳥鹿黑齿龙ドフミヘソシラタヌネアゥィェォャュョッ가나다라마바사아자차카타파하ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎабвгдежзийклмнопрстуфхцчшщъыьэюяαβγδεζηθικλμνξοπρστυφχψωאבגדהוזחטיכלמנסעפצקרשת0123456789+×÷=≠≈∞°§';
@@ -53,6 +53,7 @@ export function BoardHeader({job,extra=0,loading=false,onCopyPrompt,onOpenCompos
       {visible&&<GeneratingStrip key={displayJob?.id||'loading'} name={displayJob?.name||displayJob?.prompt.replace(/[\n\r]/g,' ').slice(0,12)||'加载图片'} startedAt={displayJob?.createdAt||loadedAt} loading={displayLoading} leaving={!active} extra={extra}/>}
     </div>
   </button><div className="board-header-actions">
+    <a className="icon" href="/" aria-label="打开绘图室" title="打开绘图室"><MessageSquare size={18}/></a>
     <button type="button" className="icon" aria-label="复制建图指令" title="复制建图指令，粘贴到 ChatGPT" onClick={onCopyPrompt}><ClipboardCopy size={18}/></button>
     <button type="button" className="icon" aria-label="粘贴提示词生成" title="粘贴 ChatGPT 给出的批量提示词" onClick={onOpenComposer}><ClipboardPaste size={18}/></button>
     <button type="button" className="icon" aria-label="随机浏览" title="全局随机浏览" disabled={!canRandomBrowse} onClick={onRandomBrowse}><Shuffle size={18}/></button>

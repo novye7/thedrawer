@@ -1,5 +1,5 @@
 import {useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
-import { Archive, ArchiveRestore, ArrowDownToLine, Heart, Info, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDownToLine, Heart, ImagePlus, Info, X } from 'lucide-react';
 import type {Work} from './api';
 import {Logo} from './Logo';
 import {ThemeButton} from './Theme';
@@ -56,6 +56,7 @@ export function ImageDetail({work,favorite,tuck,busy,close,position,total,onNavi
         </div>
       </div>
       <div className="viewer-tools">
+        <a className="icon" href={'/?ref=' + work.id} aria-label="在绘图室中修改" title="在绘图室中修改"><ImagePlus size={18}/></a>
         <button className="icon preference-action" disabled={busy} onClick={favorite} aria-label={work.favoriteAt?'取消喜欢':'喜欢'} aria-pressed={!!work.favoriteAt} title={work.favoriteAt?'取消喜欢 · F':'喜欢 · F'}><Heart size={18} fill={work.favoriteAt?'currentColor':'none'}/></button>
         {(close||expanded)&&<ThemeButton/>}
         <button className="icon preference-action" disabled={busy} onClick={tuck} aria-label={work.tuckedAt?'放回原位':'收起'} title={work.tuckedAt?'放回原位 · H':'收起 · H'}>{work.tuckedAt?<ArchiveRestore size={18}/>:<Archive size={18}/>}</button>
